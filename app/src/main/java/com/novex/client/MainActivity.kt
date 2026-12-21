@@ -1365,7 +1365,7 @@ private fun ToggleRow(
     }
 }
 
-private fun t(lang: String, ru: String, ky: String, en: String): String = when (lang) {
+internal fun t(lang: String, ru: String, ky: String, en: String): String = when (lang) {
     "ky" -> ky
     "en" -> en
     else -> ru
