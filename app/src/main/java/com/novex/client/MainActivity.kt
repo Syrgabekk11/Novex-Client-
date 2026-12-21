@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -110,6 +111,11 @@ class MainActivity : ComponentActivity() {
                 onRefreshMinecraft = ::refreshMinecraftVersion
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshMinecraftVersion()
     }
 
     private fun importResourcePack(uri: Uri) {
@@ -282,24 +288,25 @@ private fun NovexApp(
                     .padding(horizontal = 15.dp, vertical = 10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "N",
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Black,
+                    Image(
+                        painter = painterResource(R.drawable.ic_novex_bolt),
+                        contentDescription = "NOVEX CLIENT",
                         modifier = Modifier
+                            .size(48.dp)
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Red, Accent, Color(0xFF258BFF))
+                                    listOf(Color(0xFF3D2D72), Color(0xFF171D2B))
                                 ),
-                                RoundedCornerShape(10.dp)
+                                RoundedCornerShape(12.dp)
                             )
-                            .padding(horizontal = 12.dp, vertical = 1.dp)
+                            .padding(5.dp),
+                        contentScale = ContentScale.Fit
                     )
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("NOVEX CLIENT", fontSize = 23.sp, fontWeight = FontWeight.Black)
                         Text(
-                            t(lang, "КОМПАНЬОН BEDROCK • ANDROID", "BEDROCK КОМПАНЬОНУ • ANDROID", "BEDROCK COMPANION • ANDROID"),
+                            t(lang, "ЛАУНЧЕР MINECRAFT BEDROCK", "MINECRAFT BEDROCK ЛАУНЧЕРИ", "MINECRAFT BEDROCK LAUNCHER"),
                             color = Muted,
                             fontSize = 10.sp
                         )
@@ -322,35 +329,33 @@ private fun NovexApp(
                 when (tab) {
                     0 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         item {
+                            LauncherHero(
+                                context = context,
+                                lang = lang,
+                                installedMinecraftVersion = installedMinecraftVersion,
+                                onOpenSettings = { tab = 6 },
+                                onOpenPacks = { tab = 4 }
+                            )
+                        }
+                        item {
                             InfoCard(
-                                "NOVEX CLIENT 0.3.0",
+                                t(lang, "Меню NOVEX", "NOVEX менюсу", "NOVEX menu"),
                                 t(
                                     lang,
-                                    "Компаньон Minecraft Bedrock. Приложение не подключается к игровому процессу.",
-                                    "Minecraft Bedrock үчүн коштоочу колдонмо. Колдонмо оюндун процессине кошулбайт.",
-                                    "Minecraft Bedrock companion. The app does not connect to the game process."
+                                    "Настраивайте параметры самого NOVEX и открывайте инструменты из вкладок. Эти переключатели не меняют настройки или содержимое Minecraft.",
+                                    "NOVEX жөндөөлөрүн өзгөртүп, бөлүмдөрдөгү куралдарды ачыңыз. Бул которгучтар Minecraft жөндөөлөрүн же мазмунун өзгөртпөйт.",
+                                    "Adjust NOVEX preferences and open tools from the tabs. These switches do not change Minecraft settings or content."
                                 )
                             )
                         }
                         item {
                             InfoCard(
-                                t(lang, "Работает в приложении", "Колдонмодо иштейт", "Works in the app"),
+                                t(lang, "Оригинальный лаунчер NOVEX", "Оригиналдуу NOVEX лаунчери", "An original NOVEX launcher"),
                                 t(
                                     lang,
-                                    "Ручной расчёт аукциона, копирование команд, локальные метки и каталог ресурс-паков.",
-                                    "Аукционду кол менен эсептөө, буйруктарды көчүрүү, жергиликтүү белгилер жана ресурстук топтомдор каталогу.",
-                                    "Manual auction calculations, command copying, local markers, and a resource-pack catalog."
-                                )
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                t(lang, "Ограничения интеграции", "Интеграциянын чектөөлөрү", "Integration limits"),
-                                t(
-                                    lang,
-                                    "Android не предоставляет NOVEX официальный API для управления активным миром, ресурс-паками или вводом Minecraft.",
-                                    "Android NOVEXке активдүү дүйнөнү, ресурстук топтомдорду же Minecraft киргизүүсүн башкаруу үчүн расмий API бербейт.",
-                                    "Android exposes no official API for NOVEX to control the active world, resource packs, or Minecraft input."
+                                    "Кнопка запуска открывает установленное приложение Minecraft Bedrock. NOVEX не встраивается в игру и не копирует другой клиент.",
+                                    "Ишке киргизүү баскычы орнотулган Minecraft Bedrock колдонмосун ачат. NOVEX оюнга кошулбайт жана башка клиентти көчүрбөйт.",
+                                    "The launch button opens the installed Minecraft Bedrock app. NOVEX does not embed into the game or copy another client."
                                 )
                             )
                         }
@@ -752,7 +757,7 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.3.0 • com.novex.client", "Версия 0.3.0 • com.novex.client", "Version 0.3.0 • com.novex.client")
+                                t(lang, "Версия 0.4.0 • com.novex.client", "Версия 0.4.0 • com.novex.client", "Version 0.4.0 • com.novex.client")
                             )
                         }
                     }
@@ -1021,6 +1026,105 @@ private fun CompatibilityScreen(
                 Text(t(lang, "Открыть Minecraft", "Minecraftты ачуу", "Open Minecraft"))
             }
         }
+    }
+}
+
+@Composable
+private fun LauncherHero(
+    context: Context,
+    lang: String,
+    installedMinecraftVersion: String?,
+    onOpenSettings: () -> Unit,
+    onOpenPacks: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFF21193A), Panel)),
+                RoundedCornerShape(22.dp)
+            )
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_novex_bolt),
+            contentDescription = "NOVEX CLIENT",
+            modifier = Modifier
+                .size(88.dp)
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF8055E8), Color(0xFF3B72D9))),
+                    RoundedCornerShape(24.dp)
+                )
+                .padding(12.dp),
+            contentScale = ContentScale.Fit
+        )
+        Spacer(Modifier.height(14.dp))
+        Text("NOVEX CLIENT", fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text(
+            t(lang, "ЛАУНЧЕР BEDROCK", "BEDROCK ЛАУНЧЕРИ", "BEDROCK LAUNCHER"),
+            color = Accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            installedMinecraftVersion?.let {
+                "${t(lang, "Minecraft найден", "Minecraft табылды", "Minecraft detected")} • $it"
+            } ?: t(
+                lang,
+                "Minecraft Bedrock не обнаружен на этом устройстве",
+                "Бул түзмөктө Minecraft Bedrock табылган жок",
+                "Minecraft Bedrock was not detected on this device"
+            ),
+            color = Muted,
+            fontSize = 12.sp
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { launchMinecraft(context, lang) },
+            enabled = installedMinecraftVersion != null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(15.dp)
+        ) {
+            Text(
+                t(lang, "ЗАПУСТИТЬ MINECRAFT", "MINECRAFTТЫ ИШКЕ КИРГИЗҮҮ", "LAUNCH MINECRAFT"),
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onOpenPacks,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Text(t(lang, "Ресурс-паки", "Ресурстук топтомдор", "Resource packs"), fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Text(t(lang, "Настройки", "Жөндөөлөр", "Settings"), fontSize = 12.sp)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            t(
+                lang,
+                "NOVEX открывает Minecraft как отдельное приложение. Встроенное управление игрой Android не предоставляет.",
+                "NOVEX Minecraftты өзүнчө колдонмо катары ачат. Android оюнду ичинен башкарууга уруксат бербейт.",
+                "NOVEX opens Minecraft as a separate app. Android does not provide in-game control to this launcher."
+            ),
+            color = Muted,
+            fontSize = 11.sp
+        )
     }
 }
 

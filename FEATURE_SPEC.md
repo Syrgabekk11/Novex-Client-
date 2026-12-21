@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.3.0
-**Platform:** Android companion app for Minecraft Bedrock
+**Current source version:** 0.4.0
+**Platform:** Android launcher for the separately installed Minecraft Bedrock app
 
-> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.3.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. The current project is a companion app; no process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.4.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.3.0
+## A. Implemented in source version 0.4.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -69,12 +69,18 @@
 
 **Limitations:** Android exposes no official Bedrock API for checking world experiments, injecting touch/gamepad input, or swapping the main/off hand. The app intentionally does not display a nonfunctional OFF-HAND overlay button. It also cannot detect a server/world session or claim that a swap occurred.
 
-### 7. App shell and UI — implemented
+### 7. NOVEX launcher and app shell — implemented
 - Dark Compose Material 3 interface.
-- NOVEX CLIENT title and gradient N mark.
+- App display name remains NOVEX CLIENT.
+- Custom adaptive launcher icon with an angular, lightning-styled N mark.
+- Launcher home screen with Minecraft installation/version status.
+- Launch button opens the installed Minecraft Bedrock app as a separate Android application.
+- Shortcuts from the launcher home screen to Resource Packs and Settings.
 - Navigation tabs: Home, Auction, Hotkeys, Markers, Resource Packs, Compatibility, Settings.
 - Introductory status cards.
 - Android application ID `com.novex.client`.
+
+**Limitations:** NOVEX starts Minecraft; Android does not allow this app to embed Minecraft or change its in-game settings. NOVEX setting toggles only persist NOVEX preferences.
 
 ## B. Agreed feature backlog — NOT IMPLEMENTED unless explicitly listed in section A
 
@@ -191,7 +197,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.3.0.
+- Source version: 0.4.0.
 - GitHub Actions run `50795232154` completed successfully; the debug APK artifact was produced.
 - The APK has not been installed or tested on a physical Android/Minecraft device.
 - The original uploaded ZIP is an Android Studio source project, not an APK.

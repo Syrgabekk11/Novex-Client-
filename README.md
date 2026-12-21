@@ -1,9 +1,10 @@
-# NOVEX CLIENT 0.3.0
+# NOVEX CLIENT 0.4.0
 
 Updated from the user's uploaded NexoraClient Android Studio project.
 
 ## Implemented in this build
 - Brand/app ID changed to `NOVEX CLIENT` / `com.novex.client`.
+- Original Minecraft Bedrock launcher screen with a prominent button that opens the installed Minecraft app and a custom lightning-shaped N launcher icon. The app name remains `NOVEX CLIENT`.
 - Auction Assistant: accepts manually entered comparable auction prices, calculates their median, allows a -30% to +30% adjustment, and copies `/ah sell <recommended-price>`.
 - Command Hotkeys: add, remove and persist named command shortcuts; tapping Copy puts the command on the clipboard.
 - Map Markers: add/remove named X,Y,Z waypoints and persist them locally.
@@ -12,7 +13,7 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Compatibility: detect the installed Minecraft package/version when visible to Android and explain Off-hand Parity and integration limits.
 
 ## Important limitations
-This is a companion app, not an in-game client. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND overlay button is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.
+NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND overlay button is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.
 
 Auction prices are entered manually and commands are copied, not sent to Minecraft. Map markers are stored locally but are not drawn in the world. The minimap, underground view, Event HUD, and Fast Drop are preference controls only.
 
