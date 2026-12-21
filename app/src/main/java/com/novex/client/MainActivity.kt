@@ -5,10 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
 import android.widget.Toast
@@ -17,8 +19,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +60,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawRect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -62,8 +71,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.awaitFirstDown
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.toArgb
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -80,6 +92,7 @@ private val Muted = Color(0xFFAAB3C5)
 
 private data class Hotkey(val title: String, val command: String)
 private data class Waypoint(val title: String, val coords: String)
+private data class LocalFile(val name: String, val uri: String, val type: String)
 private data class ResourcePack(
     val id: String,
     val uri: String,
@@ -92,6 +105,8 @@ private data class ResourcePack(
 
 class MainActivity : ComponentActivity() {
     private val importedPacks = mutableStateListOf<ResourcePack>()
+    private val localFiles = mutableStateListOf<LocalFile>()
+    private var skinBitmap by mutableStateOf<Bitmap?>(null)
     private var installedMinecraftVersion by mutableStateOf<String?>(null)
     private var overlayMarkerEnabled by mutableStateOf(false)
     private var requestedTab by mutableIntStateOf(0)
@@ -102,22 +117,56 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) importResourcePack(uri)
         }
+    private val filePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) addLocalFile(uri)
+        }
+    private val skinPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) importSkin(uri)
+        }
+    private val skinSaver =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+            val bitmap = skinBitmap
+            if (uri != null && bitmap != null) {
+                try {
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                            throw IOException("Could not encode skin PNG")
+                        }
+                    } ?: throw IOException("Could not open selected destination")
+                    toast(this, t(language(), "Скин сохранён", "Скин сакталды", "Skin saved"))
+                } catch (error: IOException) {
+                    toast(this, t(language(), "Не удалось сохранить скин", "Скинди сактоо мүмкүн болгон жок", "Could not save skin"))
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         importedPacks.addAll(loadPacks(prefs))
+        localFiles.addAll(loadLocalFiles(prefs))
         overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
-        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 6)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 8)
         refreshMinecraftVersion()
         setContent {
             NovexApp(
                 context = this,
                 packs = importedPacks,
+                localFiles = localFiles,
+                initialSkinBitmap = skinBitmap,
                 installedMinecraftVersion = installedMinecraftVersion,
                 overlayMarkerEnabled = overlayMarkerEnabled,
                 initialTab = requestedTab,
                 onImportPack = { packPicker.launch(arrayOf("*/*")) },
+                onPickFile = { filePicker.launch(arrayOf("*/*")) },
+                onPickSkin = { skinPicker.launch(arrayOf("image/png")) },
+                onSaveSkin = { bitmap ->
+                    skinBitmap = bitmap
+                    skinSaver.launch("novex-skin.png")
+                },
+                onOpenFile = { uri -> openLocalFile(uri) },
                 onRefreshMinecraft = ::refreshMinecraftVersion,
                 onOverlayEnabledChange = ::updateOverlayMarkerEnabled,
                 onLaunchMinecraft = ::launchMinecraftWithMenu
@@ -125,10 +174,61 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun addLocalFile(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) {
+            // Some document providers grant only temporary access.
+        }
+        val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (cursor.moveToFirst() && nameColumn >= 0) cursor.getString(nameColumn) else null
+        } ?: uri.lastPathSegment ?: uri.toString()
+        val type = contentResolver.getType(uri) ?: "application/octet-stream"
+        if (localFiles.none { it.uri == uri.toString() }) {
+            localFiles.add(LocalFile(name, uri.toString(), type))
+            saveLocalFiles(getSharedPreferences(PREFS_NAME, MODE_PRIVATE), localFiles)
+        }
+    }
+
+    private fun importSkin(uri: Uri) {
+        try {
+            val source = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                ?: throw IOException("Could not read selected image")
+            skinBitmap = Bitmap.createScaledBitmap(source, 64, 64, false)
+            if (source !== skinBitmap && !source.isRecycled) source.recycle()
+        } catch (_: IOException) {
+            toast(this, t(language(), "Не удалось открыть PNG скина", "Скиндин PNG файлын ачуу мүмкүн болгон жок", "Could not open skin PNG"))
+        } catch (_: IllegalArgumentException) {
+            toast(this, t(language(), "Файл не является изображением", "Файл сүрөт эмес", "File is not a valid image"))
+        }
+    }
+
+    private fun openLocalFile(uri: String) {
+        try {
+            val fileUri = Uri.parse(uri)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(fileUri, contentResolver.getType(fileUri))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            toast(this, t(language(), "Нет приложения для этого файла", "Бул файлды ача турган колдонмо жок", "No app can open this file"))
+        } catch (_: SecurityException) {
+            toast(this, t(language(), "Нет доступа к файлу", "Файлга жетүү мүмкүн эмес", "File access is unavailable"))
+        }
+    }
+
+    private fun language(): String =
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("lang", "ru") ?: "ru"
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 6)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 8)
     }
 
     override fun onResume() {
@@ -373,10 +473,16 @@ class MainActivity : ComponentActivity() {
 private fun NovexApp(
     context: Context,
     packs: androidx.compose.runtime.snapshots.SnapshotStateList<ResourcePack>,
+    localFiles: androidx.compose.runtime.snapshots.SnapshotStateList<LocalFile>,
+    initialSkinBitmap: Bitmap?,
     installedMinecraftVersion: String?,
     overlayMarkerEnabled: Boolean,
     initialTab: Int,
     onImportPack: () -> Unit,
+    onPickFile: () -> Unit,
+    onPickSkin: () -> Unit,
+    onSaveSkin: (Bitmap) -> Unit,
+    onOpenFile: (String) -> Unit,
     onRefreshMinecraft: () -> Unit,
     onOverlayEnabledChange: (Boolean) -> Unit,
     onLaunchMinecraft: () -> Unit
@@ -384,6 +490,10 @@ private fun NovexApp(
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(prefs.getString("lang", "ru") ?: "ru") }
     var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var skin by remember(initialSkinBitmap) {
+        mutableStateOf(initialSkinBitmap?.copy(Bitmap.Config.ARGB_8888, true))
+    }
+    var skinRevision by remember { mutableIntStateOf(0) }
     var itemName by remember { mutableStateOf("") }
     var rawPrices by remember { mutableStateOf("") }
     var adjustment by remember { mutableIntStateOf(0) }
@@ -430,7 +540,9 @@ private fun NovexApp(
         t(lang, "Метки", "Белгилер", "Markers"),
         t(lang, "Ресурсы", "Ресурстар", "Packs"),
         t(lang, "Совместимость", "Шайкештик", "Compatibility"),
-        t(lang, "Настройки", "Жөндөөлөр", "Settings")
+        t(lang, "Настройки", "Жөндөөлөр", "Settings"),
+        t(lang, "Файлы", "Файлдар", "Files"),
+        t(lang, "Скин", "Скин", "Skin")
     )
 
     MaterialTheme(
@@ -813,7 +925,7 @@ private fun NovexApp(
                         onLaunchMinecraft = onLaunchMinecraft
                     )
 
-                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    6 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
                             Text(t(lang, "НАСТРОЙКИ", "ЖӨНДӨӨЛӨР", "SETTINGS"), color = Accent, fontWeight = FontWeight.Bold)
                         }
@@ -831,6 +943,7 @@ private fun NovexApp(
                                     )
                                 }
                             }
+
                         }
                         item {
                             ToggleRow(
@@ -874,6 +987,7 @@ private fun NovexApp(
                                     )
                                 }
                             }
+
                         }
                         item {
                             ToggleRow(
@@ -928,10 +1042,215 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.6.0 • com.novex.client", "Версия 0.6.0 • com.novex.client", "Version 0.6.0 • com.novex.client")
+                                t(lang, "Версия 0.7.0 • com.novex.client", "Версия 0.7.0 • com.novex.client", "Version 0.7.0 • com.novex.client")
                             )
                         }
                     }
+
+                    7 -> FileManagerScreen(
+                        lang = lang,
+                        files = localFiles,
+                        onPickFile = onPickFile,
+                        onOpenFile = onOpenFile
+                    )
+
+                    8 -> SkinEditorScreen(
+                        lang = lang,
+                        skin = skin,
+                        revision = skinRevision,
+                        onPickSkin = onPickSkin,
+                        onCreateBlank = {
+                            skin = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+                            skinRevision++
+                        },
+                        onSaveSkin = onSaveSkin,
+                        onSkinChanged = { skinRevision++ }
+                    ) { color, x, y ->
+                        skin?.setPixel(x, y, color)
+                        skinRevision++
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileManagerScreen(
+    lang: String,
+    files: List<LocalFile>,
+    onPickFile: () -> Unit,
+    onOpenFile: (String) -> Unit
+) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item {
+            Text(t(lang, "ФАЙЛЫ УСТРОЙСТВА", "ТҮЗМӨКТӨГҮ ФАЙЛДАР", "DEVICE FILES"), color = Accent, fontWeight = FontWeight.Bold)
+            Text(
+                t(
+                    lang,
+                    "Добавляйте файлы через системный выбор Android. NOVEX открывает только выбранные вами документы.",
+                    "Файлдарды Android тандоосу аркылуу кошуңуз. NOVEX сиз тандаган документтерди гана ачат.",
+                    "Add files through Android's system picker. NOVEX only accesses documents you choose."
+                ),
+                color = Muted,
+                fontSize = 12.sp
+            )
+        }
+        item {
+            Button(onClick = onPickFile, modifier = Modifier.fillMaxWidth()) {
+                Text(t(lang, "Добавить файл", "Файл кошуу", "Add file"))
+            }
+        }
+        if (files.isEmpty()) {
+            item {
+                InfoCard(
+                    t(lang, "Файлы не выбраны", "Файлдар тандалган жок", "No files selected"),
+                    t(lang, "Нажмите «Добавить файл», чтобы открыть документы устройства.", "Түзмөктөгү документтерди ачуу үчүн «Файл кошуу» баскычын басыңыз.", "Tap Add file to choose a document from your device.")
+                )
+            }
+        }
+        items(files, key = { it.uri }) { file ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Panel, RoundedCornerShape(13.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(file.name, fontWeight = FontWeight.SemiBold)
+                    Text(file.type, color = Muted, fontSize = 11.sp)
+                }
+                TextButton(onClick = { onOpenFile(file.uri) }) {
+                    Text(t(lang, "Открыть", "Ачуу", "Open"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkinEditorScreen(
+    lang: String,
+    skin: Bitmap?,
+    revision: Int,
+    onPickSkin: () -> Unit,
+    onCreateBlank: () -> Unit,
+    onSaveSkin: (Bitmap) -> Unit,
+    onSkinChanged: () -> Unit,
+    onPaintPixel: (Int, Int, Int) -> Unit
+) {
+    var selectedColor by remember { mutableStateOf(Color(0xFF9B75FF)) }
+    val palette = listOf(
+        Color.White,
+        Color.Black,
+        Color(0xFF9B75FF),
+        Color(0xFFFF4F75),
+        Color(0xFF26C781),
+        Color(0xFF258BFF)
+    )
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item {
+            Text(t(lang, "РЕДАКТОР СКИНОВ", "СКИН РЕДАКТОРУ", "SKIN EDITOR"), color = Accent, fontWeight = FontWeight.Bold)
+            Text(
+                t(
+                    lang,
+                    "Откройте PNG 64×64 или создайте пустой холст. Касайтесь или проводите по пикселям, затем сохраните PNG.",
+                    "64×64 PNG файлын ачыңыз же бош холст түзүңүз. Пикселдерди басып же сүйрөп, PNG катары сактаңыз.",
+                    "Open a 64×64 PNG or create a blank canvas. Tap or drag to paint pixels, then save as PNG."
+                ),
+                color = Muted,
+                fontSize = 12.sp
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onPickSkin, modifier = Modifier.weight(1f)) {
+                    Text(t(lang, "Открыть PNG", "PNG ачуу", "Open PNG"))
+                }
+                OutlinedButton(onClick = onCreateBlank, modifier = Modifier.weight(1f)) {
+                    Text(t(lang, "Новый", "Жаңы", "New"))
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                palette.forEach { color ->
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .background(color, RoundedCornerShape(7.dp))
+                            .border(
+                                width = if (selectedColor == color) 3.dp else 1.dp,
+                                color = if (selectedColor == color) Accent else Muted,
+                                shape = RoundedCornerShape(7.dp)
+                            )
+                            .clickable { selectedColor = color }
+                    )
+                }
+            }
+            Text(
+                t(lang, "Выбранный цвет", "Тандалган түс", "Selected color"),
+                color = Muted,
+                fontSize = 11.sp
+            )
+        }
+        item {
+            if (skin == null) {
+                InfoCard(
+                    t(lang, "Холст не открыт", "Холст ачылган жок", "No canvas open"),
+                    t(lang, "Создайте новый холст или выберите PNG-файл скина.", "Жаңы холст түзүңүз же скиндин PNG файлын тандаңыз.", "Create a blank canvas or choose a skin PNG.")
+                )
+            } else {
+                Canvas(
+                    modifier = Modifier
+                        .size(256.dp)
+                        .background(Color(0xFF202638), RoundedCornerShape(8.dp))
+                        .pointerInput(skin, selectedColor) {
+                            val cellSize = size.width / 64f
+                            fun paint(position: Offset) {
+                                val x = (position.x / cellSize).toInt().coerceIn(0, 63)
+                                val y = (position.y / cellSize).toInt().coerceIn(0, 63)
+                                onPaintPixel(selectedColor.toArgb(), x, y)
+                            }
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                paint(down.position)
+                                var pointer = down
+                                while (pointer.pressed) {
+                                    val event = awaitPointerEvent()
+                                    pointer = event.changes.first()
+                                    if (pointer.pressed) {
+                                        paint(pointer.position)
+                                        pointer.consume()
+                                    }
+                                }
+                            }
+                        }
+                ) {
+                    val cellSize = size.width / 64f
+                    for (y in 0 until 64) {
+                        for (x in 0 until 64) {
+                            drawRect(
+                                color = Color(skin.getPixel(x, y)),
+                                topLeft = Offset(x * cellSize, y * cellSize),
+                                size = androidx.compose.ui.geometry.Size(cellSize, cellSize)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (skin != null) {
+            item {
+                Button(
+                    onClick = {
+                        onSkinChanged()
+                        onSaveSkin(skin)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(t(lang, "Сохранить PNG", "PNG сактоо", "Save PNG"))
                 }
             }
         }
@@ -1552,6 +1871,36 @@ private fun savePacks(
         )
     }
     prefs.edit().putString(PACKS_KEY, array.toString()).apply()
+}
+
+private fun loadLocalFiles(prefs: android.content.SharedPreferences): List<LocalFile> = try {
+    val array = JSONArray(prefs.getString("local_files", "[]"))
+    (0 until array.length()).mapNotNull { index ->
+        val obj = array.optJSONObject(index) ?: return@mapNotNull null
+        LocalFile(
+            name = obj.optString("name"),
+            uri = obj.optString("uri"),
+            type = obj.optString("type", "application/octet-stream")
+        ).takeIf { it.uri.isNotBlank() }
+    }
+} catch (_: Exception) {
+    emptyList()
+}
+
+private fun saveLocalFiles(
+    prefs: android.content.SharedPreferences,
+    files: List<LocalFile>
+) {
+    val array = JSONArray()
+    files.forEach { file ->
+        array.put(
+            JSONObject()
+                .put("name", file.name)
+                .put("uri", file.uri)
+                .put("type", file.type)
+        )
+    }
+    prefs.edit().putString("local_files", array.toString()).apply()
 }
 
 private fun loadHotkeys(prefs: android.content.SharedPreferences): List<Hotkey> = try {

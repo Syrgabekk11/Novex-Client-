@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.pm.ServiceInfo
@@ -18,6 +20,9 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -200,10 +205,7 @@ class MarkerOverlayService : Service() {
         }
 
         bubble.setOnClickListener {
-            val expanded = panel.visibility != View.VISIBLE
-            panel.visibility = if (expanded) View.VISIBLE else View.GONE
-            scrollView.visibility = if (expanded) View.VISIBLE else View.GONE
-            updateMenuAppearance()
+            setMenuExpanded(panel.visibility != View.VISIBLE)
         }
         attachDragHandler(bubble, params, prefs)
         windowManager.addView(root, params)
@@ -242,9 +244,7 @@ class MarkerOverlayService : Service() {
             gravity = Gravity.CENTER
             contentDescription = t(lang, "Свернуть меню", "Менюну жабуу", "Collapse menu")
             setOnClickListener {
-                menuPanel?.visibility = View.GONE
-                menuScrollView?.visibility = View.GONE
-                updateMenuAppearance()
+                setMenuExpanded(false)
             }
         }
         heading.addView(title, LinearLayout.LayoutParams(0, dp(36), 1f))
@@ -258,6 +258,9 @@ class MarkerOverlayService : Service() {
         }
         panel.addView(subtitle)
         panel.addView(spacer(7))
+
+        panel.addView(createAuctionPanel(lang))
+        panel.addView(spacer(8))
 
         val coordinates = TextView(this).apply {
             text = coordinateText()
@@ -284,7 +287,6 @@ class MarkerOverlayService : Service() {
 
         val links = listOf(
             t(lang, "Главная", "Башкы бет", "Home") to 0,
-            t(lang, "Аукцион", "Аукцион", "Auction") to 1,
             t(lang, "Команды", "Буйруктар", "Hotkeys") to 2,
             t(lang, "Метки", "Белгилер", "Markers") to 3,
             t(lang, "Ресурсы", "Ресурстар", "Packs") to 4,
@@ -398,6 +400,111 @@ class MarkerOverlayService : Service() {
         }
         panel.addView(disable)
         return panel
+    }
+
+    private fun createAuctionPanel(lang: String): LinearLayout {
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(9), dp(8), dp(9), dp(9))
+            background = roundedBackground(Color.argb(120, 35, 38, 54), selectedColor(), dp(12))
+        }
+        val title = TextView(this).apply {
+            text = t(lang, "Аукцион", "Аукцион", "Auction")
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val itemField = EditText(this).apply {
+            hint = t(lang, "Название предмета", "Буюмдун аты", "Item name")
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            textSize = 13f
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = roundedBackground(Color.argb(100, 14, 17, 29), selectedColor(), dp(8))
+        }
+        val pricesField = EditText(this).apply {
+            hint = t(lang, "Цены через запятую", "Баалар үтүр менен", "Prices separated by commas")
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            textSize = 13f
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = roundedBackground(Color.argb(100, 14, 17, 29), selectedColor(), dp(8))
+        }
+        val adjustment = SeekBar(this).apply {
+            max = 60
+            progressTintList = ColorStateList.valueOf(selectedColor())
+            thumbTintList = ColorStateList.valueOf(selectedColor())
+        }
+        val adjustmentLabel = TextView(this).apply {
+            text = t(lang, "Корректировка: 0%", "Түзөтүү: 0%", "Adjustment: 0%")
+            setTextColor(Color.LTGRAY)
+            textSize = 11f
+        }
+        adjustment.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                adjustmentLabel.text =
+                    "${t(lang, "Корректировка", "Түзөтүү", "Adjustment")}: ${progress - 30}%"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        val result = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 12f
+        }
+        val calculate = TextView(this).apply {
+            text = t(lang, "Рассчитать и скопировать /ah sell", "Эсептеп, /ah sell көчүрүү", "Calculate & copy /ah sell")
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            background = roundedBackground(selectedColor(), Color.WHITE, dp(9))
+            setOnClickListener {
+                val prices = pricesField.text.toString()
+                    .split(",", ";", " ", "\n")
+                    .mapNotNull { it.trim().toLongOrNull() }
+                    .filter { it > 0L }
+                    .sorted()
+                if (itemField.text.isNullOrBlank() || prices.isEmpty()) {
+                    result.text = t(
+                        lang,
+                        "Введите предмет и хотя бы одну цену",
+                        "Буюмду жана жок дегенде бир бааны киргизиңиз",
+                        "Enter an item and at least one price"
+                    )
+                    return@setOnClickListener
+                }
+                val median = if (prices.size % 2 == 1) {
+                    prices[prices.size / 2]
+                } else {
+                    val low = prices[prices.size / 2 - 1]
+                    val high = prices[prices.size / 2]
+                    low + (high - low) / 2
+                }
+                val recommended = (median * (100L + adjustment.progress - 30) / 100L).coerceAtLeast(1L)
+                result.text = "${t(lang, "Средняя", "Медиана", "Median")}: $median\n" +
+                    "${t(lang, "Цена", "Баасы", "Price")}: $recommended"
+                val command = "/ah sell $recommended"
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                    .setPrimaryClip(ClipData.newPlainText("NOVEX auction command", command))
+                itemField.clearFocus()
+                pricesField.clearFocus()
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(calculate.windowToken, 0)
+                result.append("\n${t(lang, "Команда скопирована", "Буйрук көчүрүлдү", "Command copied")}")
+            }
+        }
+        section.addView(title)
+        section.addView(itemField, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        section.addView(pricesField, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(5) })
+        section.addView(adjustmentLabel)
+        section.addView(adjustment, LinearLayout.LayoutParams(-1, dp(30)))
+        section.addView(calculate, LinearLayout.LayoutParams(-1, dp(38)).apply { topMargin = dp(4) })
+        section.addView(result, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        return section
     }
 
     private fun addSlider(
@@ -579,11 +686,31 @@ class MarkerOverlayService : Service() {
     }
 
     private fun openNovexTab(tab: Int) {
+        setMenuExpanded(false)
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_OPEN_TAB, tab)
         }
         startActivity(intent)
+    }
+
+    private fun setMenuExpanded(expanded: Boolean) {
+        menuPanel?.visibility = if (expanded) View.VISIBLE else View.GONE
+        menuScrollView?.visibility = if (expanded) View.VISIBLE else View.GONE
+        layoutParams?.let { params ->
+            params.flags = if (expanded) {
+                params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            } else {
+                params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
+        }
+        if (!expanded) {
+            floatingButton?.windowToken?.let { token ->
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(token, 0)
+            }
+        }
+        updateMenuAppearance()
     }
 
     private fun coordinateText(): String {

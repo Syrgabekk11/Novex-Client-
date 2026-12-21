@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.6.0
+**Current source version:** 0.7.0
 **Platform:** Android launcher for the separately installed Minecraft Bedrock app
 
-> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.6.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.7.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.6.0
+## A. Implemented in source version 0.7.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -76,19 +76,26 @@
 - Launcher home screen with Minecraft installation/version status.
 - Launch button opens the installed Minecraft Bedrock app as a separate Android application.
 - Shortcuts from the launcher home screen to Resource Packs and Settings.
-- Navigation tabs: Home, Auction, Hotkeys, Markers, Resource Packs, Compatibility, Settings.
+- Navigation tabs: Home, Auction, Hotkeys, Markers, Resource Packs, Compatibility, Settings, Files, Skin.
 - Introductory status cards.
 - Android application ID `com.novex.client`.
 
 **Limitations:** NOVEX starts Minecraft; Android does not allow this app to embed Minecraft or change its in-game settings. NOVEX setting toggles only persist NOVEX preferences.
 
-### 8. Floating N menu — implemented
+### 8. File picker and skin editor — implemented
+- The Files tab lets the user pick individual documents through Android's system picker and open them in a compatible installed app. NOVEX does not scan shared storage.
+- The Skin tab imports PNG artwork, creates a 64×64 canvas, supports touch/drag pixel painting with a small color palette, and exports PNG.
+
+**Limitations:** File access is limited to user-selected documents. The skin editor paints the raw 64×64 texture; it does not preview a 3D player model or automatically install the skin into Minecraft.
+
+### 9. Floating N menu — implemented
 - The launcher can start the separately installed Minecraft app and show an optional floating, draggable N button after the user grants Android's display-over-other-apps permission.
-- Tapping N opens a scrollable panel with shortcuts to NOVEX screens and the user's manually entered coordinates.
+- Tapping N opens a scrollable panel with an auction price calculator, shortcuts to NOVEX screens, and the user's manually entered coordinates.
 - The user can customize button size, panel opacity, accent color, and background blur on Android 12+; preferences are saved locally.
 - The menu can be collapsed from its panel or disabled in NOVEX Settings; a persistent notification is shown while its foreground service is active.
+- The auction calculator accepts manually entered prices, computes a median with an optional adjustment, and copies `/ah sell <price>` to the clipboard.
 
-**Limitations:** This is a standard Android overlay, not an in-game Minecraft menu. It does not read or alter Minecraft state, inject game input, track player position, or render terrain. Coordinates are manual, not read from Minecraft. Android/device support determines whether blur is visible; opacity remains configurable independently.
+**Limitations:** This is a standard Android overlay, not an embedded Minecraft menu, and it requires the Android display-over-other-apps permission. It does not read or alter Minecraft state, inject game input, track player position, or render terrain. Coordinates and auction data are manual; commands are not sent to Minecraft. Android/device support determines whether blur is visible; opacity remains configurable independently.
 
 ## B. Agreed feature backlog — NOT IMPLEMENTED unless explicitly listed in section A
 
@@ -205,7 +212,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.6.0.
-- The 0.6.0 APK build is pending GitHub Actions validation.
+- Source version: 0.7.0.
+- The 0.7.0 APK build is pending GitHub Actions validation.
 - The APK has not been installed or tested on a physical Android/Minecraft device.
 - The original uploaded ZIP is an Android Studio source project, not an APK.
