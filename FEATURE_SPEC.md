@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.5.0
+**Current source version:** 0.6.0
 **Platform:** Android launcher for the separately installed Minecraft Bedrock app
 
-> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.5.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.6.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.5.0
+## A. Implemented in source version 0.6.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -82,14 +82,13 @@
 
 **Limitations:** NOVEX starts Minecraft; Android does not allow this app to embed Minecraft or change its in-game settings. NOVEX setting toggles only persist NOVEX preferences.
 
-### 8. Floating coordinate marker — implemented
-- Optional Android overlay with an explicit user-granted “display over other apps” permission.
-- User enters and saves X/Y/Z coordinates; the overlay displays these coordinates above other apps, including Minecraft.
-- Overlay position can be dragged and is remembered; text size is adjustable.
-- Overlay can be disabled from NOVEX Settings or its close button.
-- A persistent notification is shown while the overlay service is active.
+### 8. Floating N menu — implemented
+- The launcher can start the separately installed Minecraft app and show an optional floating, draggable N button after the user grants Android's display-over-other-apps permission.
+- Tapping N opens a scrollable panel with shortcuts to NOVEX screens and the user's manually entered coordinates.
+- The user can customize button size, panel opacity, accent color, and background blur on Android 12+; preferences are saved locally.
+- The menu can be collapsed from its panel or disabled in NOVEX Settings; a persistent notification is shown while its foreground service is active.
 
-**Limitations:** Coordinates are manual, not read from Minecraft, and do not follow the player. This is a coordinate badge, not a terrain minimap. It does not show caves, ores, entities, or structures. Accurate live position and world-map rendering require a supported game integration/data source.
+**Limitations:** This is a standard Android overlay, not an in-game Minecraft menu. It does not read or alter Minecraft state, inject game input, track player position, or render terrain. Coordinates are manual, not read from Minecraft. Android/device support determines whether blur is visible; opacity remains configurable independently.
 
 ## B. Agreed feature backlog — NOT IMPLEMENTED unless explicitly listed in section A
 
@@ -206,7 +205,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.5.0.
-- GitHub Actions run `50801378822` completed successfully; the 0.5.0 debug APK artifact was produced and validated as an APK archive.
+- Source version: 0.6.0.
+- The 0.6.0 APK build is pending GitHub Actions validation.
 - The APK has not been installed or tested on a physical Android/Minecraft device.
 - The original uploaded ZIP is an Android Studio source project, not an APK.

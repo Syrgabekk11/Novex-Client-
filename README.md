@@ -1,4 +1,4 @@
-# NOVEX CLIENT 0.5.0
+# NOVEX CLIENT 0.6.0
 
 Updated from the user's uploaded NexoraClient Android Studio project.
 
@@ -11,10 +11,10 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Settings: Russian/Kyrgyz/English throughout the interface; preferences persist locally.
 - Resource Pack Manager: import `.mcpack`, `.mcaddon`, or ZIP archives, read pack manifests and icons, manage a local enable queue and priority, and share an archive with Minecraft.
 - Compatibility: detect the installed Minecraft package/version when visible to Android and explain Off-hand Parity and integration limits.
-- Optional draggable floating coordinate marker above other apps. It requires the Android overlay permission and manually entered X/Y/Z coordinates.
+- Optional draggable floating N button with an expandable companion menu over Minecraft. The menu provides shortcuts to NOVEX screens, manual coordinates, and controls for button size, background blur (Android 12+), opacity, and accent color. It requires Android's display-over-other-apps permission.
 
 ## Important limitations
-NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The optional floating marker displays only coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND overlay button is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.
+NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The floating menu is an Android overlay and does not read or control the Minecraft world. It can display coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND overlay button is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.
 
 Auction prices are entered manually and commands are copied, not sent to Minecraft. Map markers are stored locally but are not drawn in the world. The minimap, underground view, Event HUD, and Fast Drop are preference controls only.
 

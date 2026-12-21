@@ -94,7 +94,9 @@ class MainActivity : ComponentActivity() {
     private val importedPacks = mutableStateListOf<ResourcePack>()
     private var installedMinecraftVersion by mutableStateOf<String?>(null)
     private var overlayMarkerEnabled by mutableStateOf(false)
+    private var requestedTab by mutableIntStateOf(0)
     private var pendingOverlayPermission = false
+    private var pendingMinecraftLaunch = false
 
     private val packPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         importedPacks.addAll(loadPacks(prefs))
         overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 6)
         refreshMinecraftVersion()
         setContent {
             NovexApp(
@@ -113,11 +116,19 @@ class MainActivity : ComponentActivity() {
                 packs = importedPacks,
                 installedMinecraftVersion = installedMinecraftVersion,
                 overlayMarkerEnabled = overlayMarkerEnabled,
+                initialTab = requestedTab,
                 onImportPack = { packPicker.launch(arrayOf("*/*")) },
                 onRefreshMinecraft = ::refreshMinecraftVersion,
-                onOverlayEnabledChange = ::updateOverlayMarkerEnabled
+                onOverlayEnabledChange = ::updateOverlayMarkerEnabled,
+                onLaunchMinecraft = ::launchMinecraftWithMenu
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 6)
     }
 
     override fun onResume() {
@@ -141,6 +152,10 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
+            if (pendingMinecraftLaunch) {
+                pendingMinecraftLaunch = false
+                launchMinecraft(this, prefs.getString("lang", "ru") ?: "ru")
+            }
         } else {
             overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
             if (overlayMarkerEnabled && Settings.canDrawOverlays(this)) {
@@ -162,18 +177,6 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        if (!isValidCoordinateTriplet(prefs.getString(MarkerOverlayService.PREF_COORDINATES, ""))) {
-            toast(
-                this,
-                t(
-                    lang,
-                    "Сначала сохраните координаты X, Y, Z",
-                    "Адегенде X, Y, Z координаталарын сактаңыз",
-                    "Save X, Y, Z coordinates first"
-                )
-            )
-            return
-        }
         if (!Settings.canDrawOverlays(this)) {
             pendingOverlayPermission = true
             toast(
@@ -210,6 +213,67 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, true).apply()
         overlayMarkerEnabled = true
         startMarkerOverlayService(this)
+    }
+
+    private fun launchMinecraftWithMenu() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val lang = prefs.getString("lang", "ru") ?: "ru"
+        val launchIntent = packageManager.getLaunchIntentForPackage(MINECRAFT_PACKAGE)
+        if (launchIntent == null) {
+            toast(
+                this,
+                t(
+                    lang,
+                    "Minecraft Bedrock не установлен",
+                    "Minecraft Bedrock орнотулган эмес",
+                    "Minecraft Bedrock is not installed"
+                )
+            )
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            pendingOverlayPermission = true
+            pendingMinecraftLaunch = true
+            requestOverlayPermission(lang)
+            return
+        }
+
+        prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, true).apply()
+        overlayMarkerEnabled = true
+        startMarkerOverlayService(this)
+        startActivity(launchIntent)
+    }
+
+    private fun requestOverlayPermission(lang: String) {
+        toast(
+            this,
+            t(
+                lang,
+                "Разрешите NOVEX показываться поверх Minecraft",
+                "NOVEXке Minecraft үстүндө көрсөтүүгө уруксат бериңиз",
+                "Allow NOVEX to display over Minecraft"
+            )
+        )
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        } catch (_: android.content.ActivityNotFoundException) {
+            pendingOverlayPermission = false
+            pendingMinecraftLaunch = false
+            toast(
+                this,
+                t(
+                    lang,
+                    "Не удалось открыть настройки разрешений Android",
+                    "Android уруксат жөндөөлөрүн ачуу мүмкүн болгон жок",
+                    "Could not open Android permission settings"
+                )
+            )
+        }
     }
 
     private fun importResourcePack(uri: Uri) {
@@ -311,13 +375,15 @@ private fun NovexApp(
     packs: androidx.compose.runtime.snapshots.SnapshotStateList<ResourcePack>,
     installedMinecraftVersion: String?,
     overlayMarkerEnabled: Boolean,
+    initialTab: Int,
     onImportPack: () -> Unit,
     onRefreshMinecraft: () -> Unit,
-    onOverlayEnabledChange: (Boolean) -> Unit
+    onOverlayEnabledChange: (Boolean) -> Unit,
+    onLaunchMinecraft: () -> Unit
 ) {
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(prefs.getString("lang", "ru") ?: "ru") }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var itemName by remember { mutableStateOf("") }
     var rawPrices by remember { mutableStateOf("") }
     var adjustment by remember { mutableIntStateOf(0) }
@@ -426,9 +492,9 @@ private fun NovexApp(
                     0 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         item {
                             LauncherHero(
-                                context = context,
                                 lang = lang,
                                 installedMinecraftVersion = installedMinecraftVersion,
+                                onLaunchMinecraft = onLaunchMinecraft,
                                 onOpenSettings = { tab = 6 },
                                 onOpenPacks = { tab = 4 }
                             )
@@ -742,9 +808,9 @@ private fun NovexApp(
 
                     5 -> CompatibilityScreen(
                         lang = lang,
-                        context = context,
                         installedMinecraftVersion = installedMinecraftVersion,
-                        onRefreshMinecraft = onRefreshMinecraft
+                        onRefreshMinecraft = onRefreshMinecraft,
+                        onLaunchMinecraft = onLaunchMinecraft
                     )
 
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -862,7 +928,7 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.5.0 • com.novex.client", "Версия 0.5.0 • com.novex.client", "Version 0.5.0 • com.novex.client")
+                                t(lang, "Версия 0.6.0 • com.novex.client", "Версия 0.6.0 • com.novex.client", "Version 0.6.0 • com.novex.client")
                             )
                         }
                     }
@@ -1058,9 +1124,9 @@ private fun PackIcon(iconBase64: String?) {
 @Composable
 private fun CompatibilityScreen(
     lang: String,
-    context: Context,
     installedMinecraftVersion: String?,
-    onRefreshMinecraft: () -> Unit
+    onRefreshMinecraft: () -> Unit,
+    onLaunchMinecraft: () -> Unit
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
@@ -1125,7 +1191,7 @@ private fun CompatibilityScreen(
         }
         item {
             Button(
-                onClick = { launchMinecraft(context, lang) },
+                onClick = onLaunchMinecraft,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(t(lang, "Открыть Minecraft", "Minecraftты ачуу", "Open Minecraft"))
@@ -1136,9 +1202,9 @@ private fun CompatibilityScreen(
 
 @Composable
 private fun LauncherHero(
-    context: Context,
     lang: String,
     installedMinecraftVersion: String?,
+    onLaunchMinecraft: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPacks: () -> Unit
 ) {
@@ -1187,7 +1253,7 @@ private fun LauncherHero(
         )
         Spacer(Modifier.height(16.dp))
         Button(
-            onClick = { launchMinecraft(context, lang) },
+            onClick = onLaunchMinecraft,
             enabled = installedMinecraftVersion != null,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1292,7 +1358,7 @@ private fun FloatingMarkerSettings(
             Text(t(lang, "Сохранить координаты", "Координаталарды сактоо", "Save coordinates"))
         }
         Text(
-            "${t(lang, "Размер метки", "Белгинин өлчөмү", "Marker size")}: ${"%.1f".format(markerSize)}×",
+            "${t(lang, "Размер кнопки меню", "Меню баскычынын өлчөмү", "Menu button size")}: ${"%.1f".format(markerSize)}×",
             color = Muted,
             fontSize = 12.sp
         )
@@ -1306,12 +1372,12 @@ private fun FloatingMarkerSettings(
             valueRange = 0.8f..1.5f
         )
         ToggleRow(
-            title = t(lang, "Показывать поверх Minecraft", "Minecraft үстүндө көрсөтүү", "Show over Minecraft"),
+            title = t(lang, "Плавающее меню N поверх Minecraft", "Minecraft үстүндөгү калкыма N менюсу", "Floating N menu over Minecraft"),
             detail = t(
                 lang,
-                "Нужны разрешение Android и сохранённые координаты",
-                "Android уруксаты жана сакталган координаталар керек",
-                "Android permission and saved coordinates required"
+                "Нужно разрешение Android на отображение поверх приложений",
+                "Колдонмолордун үстүндө көрсөтүү үчүн Android уруксаты керек",
+                "Android display-over-apps permission required"
             ),
             checked = enabled,
             onChange = onEnabledChange
@@ -1319,9 +1385,9 @@ private fun FloatingMarkerSettings(
         Text(
             t(
                 lang,
-                "Перетаскивайте карточку, чтобы изменить её положение. Это не мини-карта: рельеф, пещеры, игроки и координаты мира автоматически не считываются.",
-                "Карточканын ордун өзгөртүү үчүн аны сүйрөңүз. Бул мини-карта эмес: рельеф, үңкүрлөр, оюнчулар жана дүйнө координаталары автоматтык окулбайт.",
-                "Drag the card to move it. This is not a minimap: terrain, caves, players, and world coordinates are not read automatically."
+                "Перетаскивайте круглую кнопку N. Меню не считывает игровой мир и не меняет настройки Minecraft.",
+                "Тегерек N баскычын сүйрөңүз. Меню оюн дүйнөсүн окубайт жана Minecraft жөндөөлөрүн өзгөртпөйт.",
+                "Drag the N button to move it. The menu does not read the game world or change Minecraft settings."
             ),
             color = Muted,
             fontSize = 11.sp
