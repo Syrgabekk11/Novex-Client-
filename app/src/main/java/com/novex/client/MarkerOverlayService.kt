@@ -555,10 +555,10 @@ class MarkerOverlayService : Service() {
         val opacity = prefs.getInt(PREF_OPACITY, 88).coerceIn(40, 100)
         floatingButton?.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(brighter(color), color)
+            intArrayOf(0xFF17101F.toInt(), 0xFF070913.toInt())
         ).apply {
             shape = GradientDrawable.OVAL
-            setStroke(dp(1), Color.argb(210, 255, 255, 255))
+            setStroke(dp(2), color)
         }
         menuPanel?.background = roundedBackground(
             Color.argb((opacity * 2.45f).roundToInt().coerceIn(98, 245), 13, 16, 27),

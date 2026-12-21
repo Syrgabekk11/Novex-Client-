@@ -1,4 +1,4 @@
-# NOVEX CLIENT 0.7.0
+# NOVEX CLIENT 0.8.0
 
 Updated from the user's uploaded NexoraClient Android Studio project.
 
@@ -14,6 +14,7 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Optional draggable floating N button with an expandable companion menu over Minecraft. The menu provides shortcuts to NOVEX screens, manual coordinates, and controls for button size, background blur (Android 12+), opacity, and accent color. It requires Android's display-over-other-apps permission.
 - Auction calculator inside the floating menu: enter the item and comparison prices, adjust the recommended price, and copy `/ah sell <price>` to the clipboard. It does not send commands to Minecraft.
 - Device file picker for user-selected documents and a 64×64 pixel skin editor with PNG import/export, available from the launcher before starting Minecraft.
+- Shared angular N logo with a red-magenta-blue gradient in the launcher and floating N button.
 
 ## Important limitations
 NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The floating menu requires Android's display-over-other-apps permission and does not read or control the Minecraft world. It can display coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND or auto-mining control is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The auction calculator only prepares a clipboard command. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.

@@ -1041,7 +1041,7 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.7.0 • com.novex.client", "Версия 0.7.0 • com.novex.client", "Version 0.7.0 • com.novex.client")
+                                t(lang, "Версия 0.8.0 • com.novex.client", "Версия 0.8.0 • com.novex.client", "Version 0.8.0 • com.novex.client")
                             )
                         }
                     }

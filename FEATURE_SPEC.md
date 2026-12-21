@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.7.0
+**Current source version:** 0.8.0
 **Platform:** Android launcher for the separately installed Minecraft Bedrock app
 
-> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.7.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.8.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.7.0
+## A. Implemented in source version 0.8.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -72,7 +72,7 @@
 ### 7. NOVEX launcher and app shell — implemented
 - Dark Compose Material 3 interface.
 - App display name remains NOVEX CLIENT.
-- Custom adaptive launcher icon with an angular, lightning-styled N mark.
+- Custom adaptive launcher icon with an angular, lightning-styled red-magenta-blue N mark shared with the floating button.
 - Launcher home screen with Minecraft installation/version status.
 - Launch button opens the installed Minecraft Bedrock app as a separate Android application.
 - Shortcuts from the launcher home screen to Resource Packs and Settings.
@@ -212,7 +212,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.7.0.
-- GitHub Actions run `50816201613` completed successfully; its debug APK was verified as a valid APK archive.
+- Source version: 0.8.0.
+- The 0.8.0 APK build is pending GitHub Actions validation.
 - The APK has not been installed or tested on a physical Android/Minecraft device.
 - The original uploaded ZIP is an Android Studio source project, not an APK.
