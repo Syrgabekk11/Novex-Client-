@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Base64
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -92,6 +93,8 @@ private data class ResourcePack(
 class MainActivity : ComponentActivity() {
     private val importedPacks = mutableStateListOf<ResourcePack>()
     private var installedMinecraftVersion by mutableStateOf<String?>(null)
+    private var overlayMarkerEnabled by mutableStateOf(false)
+    private var pendingOverlayPermission = false
 
     private val packPicker =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -100,15 +103,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        importedPacks.addAll(loadPacks(getSharedPreferences(PREFS_NAME, MODE_PRIVATE)))
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        importedPacks.addAll(loadPacks(prefs))
+        overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
         refreshMinecraftVersion()
         setContent {
             NovexApp(
                 context = this,
                 packs = importedPacks,
                 installedMinecraftVersion = installedMinecraftVersion,
+                overlayMarkerEnabled = overlayMarkerEnabled,
                 onImportPack = { packPicker.launch(arrayOf("*/*")) },
-                onRefreshMinecraft = ::refreshMinecraftVersion
+                onRefreshMinecraft = ::refreshMinecraftVersion,
+                onOverlayEnabledChange = ::setOverlayMarkerEnabled
             )
         }
     }
@@ -116,6 +123,93 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshMinecraftVersion()
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        if (pendingOverlayPermission) {
+            pendingOverlayPermission = false
+            if (Settings.canDrawOverlays(this)) {
+                prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, true).apply()
+                overlayMarkerEnabled = true
+                startMarkerOverlayService(this)
+            } else {
+                toast(
+                    this,
+                    t(
+                        prefs.getString("lang", "ru") ?: "ru",
+                        "Разрешение на плавающую метку не предоставлено",
+                        "Калкыма белгиге уруксат берилген жок",
+                        "Overlay permission was not granted"
+                    )
+                )
+            }
+        } else {
+            overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
+            if (overlayMarkerEnabled && Settings.canDrawOverlays(this)) {
+                startMarkerOverlayService(this)
+            } else if (overlayMarkerEnabled) {
+                prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, false).apply()
+                overlayMarkerEnabled = false
+            }
+        }
+    }
+
+    private fun setOverlayMarkerEnabled(enabled: Boolean) {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val lang = prefs.getString("lang", "ru") ?: "ru"
+        if (!enabled) {
+            prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, false).apply()
+            overlayMarkerEnabled = false
+            stopService(Intent(this, MarkerOverlayService::class.java))
+            return
+        }
+
+        if (!isValidCoordinateTriplet(prefs.getString(MarkerOverlayService.PREF_COORDINATES, ""))) {
+            toast(
+                this,
+                t(
+                    lang,
+                    "Сначала сохраните координаты X, Y, Z",
+                    "Адегенде X, Y, Z координаталарын сактаңыз",
+                    "Save X, Y, Z coordinates first"
+                )
+            )
+            return
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            pendingOverlayPermission = true
+            toast(
+                this,
+                t(
+                    lang,
+                    "Разрешите NOVEX показываться поверх других приложений",
+                    "NOVEXке башка колдонмолордун үстүндө көрсөтүүгө уруксат бериңиз",
+                    "Allow NOVEX to display over other apps"
+                )
+            )
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: android.content.ActivityNotFoundException) {
+                pendingOverlayPermission = false
+                toast(
+                    this,
+                    t(
+                        lang,
+                        "Не удалось открыть настройки разрешений Android",
+                        "Android уруксат жөндөөлөрүн ачуу мүмкүн болгон жок",
+                        "Could not open Android permission settings"
+                    )
+                )
+            }
+            return
+        }
+
+        prefs.edit().putBoolean(MarkerOverlayService.PREF_ENABLED, true).apply()
+        overlayMarkerEnabled = true
+        startMarkerOverlayService(this)
     }
 
     private fun importResourcePack(uri: Uri) {
@@ -216,8 +310,10 @@ private fun NovexApp(
     context: Context,
     packs: androidx.compose.runtime.snapshots.SnapshotStateList<ResourcePack>,
     installedMinecraftVersion: String?,
+    overlayMarkerEnabled: Boolean,
     onImportPack: () -> Unit,
-    onRefreshMinecraft: () -> Unit
+    onRefreshMinecraft: () -> Unit,
+    onOverlayEnabledChange: (Boolean) -> Unit
 ) {
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(prefs.getString("lang", "ru") ?: "ru") }
@@ -744,6 +840,15 @@ private fun NovexApp(
                             }
                         }
                         item {
+                            FloatingMarkerSettings(
+                                lang = lang,
+                                context = context,
+                                prefs = prefs,
+                                enabled = overlayMarkerEnabled,
+                                onEnabledChange = onOverlayEnabledChange
+                            )
+                        }
+                        item {
                             InfoCard(
                                 t(lang, "Minecraft Bedrock", "Minecraft Bedrock", "Minecraft Bedrock"),
                                 t(
@@ -757,7 +862,7 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.4.0 • com.novex.client", "Версия 0.4.0 • com.novex.client", "Version 0.4.0 • com.novex.client")
+                                t(lang, "Версия 0.5.0 • com.novex.client", "Версия 0.5.0 • com.novex.client", "Version 0.5.0 • com.novex.client")
                             )
                         }
                     }
@@ -972,7 +1077,7 @@ private fun CompatibilityScreen(
             Text(
                 t(
                     lang,
-                    "Запрошенная цель: Bedrock 26.70. Версия 26.70 и более ранние версии не тестировались в этой среде. Функции NOVEX-компаньона не управляют игровым процессом.",
+                    "Запрошенная цель: Bedrock 26.70. Версия 26.70 и более ранние версии не тестировались в этой среде. NOVEX не управляет игровым процессом.",
                     "Суралган максат: Bedrock 26.70. 26.70 жана андан мурдагы версиялар бул чөйрөдө текшерилген эмес. NOVEX коштоочусунун функциялары оюнду башкарбайт.",
                     "Requested target: Bedrock 26.70. Version 26.70 and earlier versions have not been tested here. NOVEX companion features do not control gameplay."
                 ),
@@ -1129,6 +1234,102 @@ private fun LauncherHero(
 }
 
 @Composable
+private fun FloatingMarkerSettings(
+    lang: String,
+    context: Context,
+    prefs: android.content.SharedPreferences,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    var coordinates by remember {
+        mutableStateOf(prefs.getString(MarkerOverlayService.PREF_COORDINATES, "") ?: "")
+    }
+    var markerSize by remember {
+        mutableFloatStateOf(prefs.getFloat(MarkerOverlayService.PREF_SIZE, 1f))
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Panel, RoundedCornerShape(13.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            t(lang, "Плавающая метка", "Калкыма белги", "Floating marker"),
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            t(
+                lang,
+                "Показывает введённые координаты поверх Minecraft. Метка не считывает позицию игрока и её нужно обновлять вручную.",
+                "Киргизилген координаталарды Minecraft үстүндө көрсөтөт. Белги оюнчунун ордун окубайт, координаталарды кол менен жаңыртуу керек.",
+                "Shows entered coordinates over Minecraft. It does not read player position; update the coordinates manually."
+            ),
+            color = Muted,
+            fontSize = 11.sp
+        )
+        OutlinedTextField(
+            value = coordinates,
+            onValueChange = { coordinates = it },
+            label = { Text(t(lang, "Координаты X, Y, Z", "X, Y, Z координаталары", "Coordinates X, Y, Z")) },
+            placeholder = { Text("130, 63, -1326") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            enabled = isValidCoordinateTriplet(coordinates),
+            onClick = {
+                val normalized = coordinates.split(",").map { it.trim().toInt().toString() }
+                    .joinToString(", ")
+                coordinates = normalized
+                prefs.edit().putString(MarkerOverlayService.PREF_COORDINATES, normalized).apply()
+                if (enabled) startMarkerOverlayService(context)
+                toast(context, t(lang, "Координаты сохранены вручную", "Координаталар кол менен сакталды", "Coordinates saved manually"))
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(t(lang, "Сохранить координаты", "Координаталарды сактоо", "Save coordinates"))
+        }
+        Text(
+            "${t(lang, "Размер метки", "Белгинин өлчөмү", "Marker size")}: ${"%.1f".format(markerSize)}×",
+            color = Muted,
+            fontSize = 12.sp
+        )
+        Slider(
+            value = markerSize,
+            onValueChange = {
+                markerSize = it
+                prefs.edit().putFloat(MarkerOverlayService.PREF_SIZE, it).apply()
+                if (enabled) startMarkerOverlayService(context)
+            },
+            valueRange = 0.8f..1.5f
+        )
+        ToggleRow(
+            title = t(lang, "Показывать поверх Minecraft", "Minecraft үстүндө көрсөтүү", "Show over Minecraft"),
+            detail = t(
+                lang,
+                "Нужны разрешение Android и сохранённые координаты",
+                "Android уруксаты жана сакталган координаталар керек",
+                "Android permission and saved coordinates required"
+            ),
+            checked = enabled,
+            onChange = onEnabledChange
+        )
+        Text(
+            t(
+                lang,
+                "Перетаскивайте карточку, чтобы изменить её положение. Это не мини-карта: рельеф, пещеры, игроки и координаты мира автоматически не считываются.",
+                "Карточканын ордун өзгөртүү үчүн аны сүйрөңүз. Бул мини-карта эмес: рельеф, үңкүрлөр, оюнчулар жана дүйнө координаталары автоматтык окулбайт.",
+                "Drag the card to move it. This is not a minimap: terrain, caves, players, and world coordinates are not read automatically."
+            ),
+            color = Muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
 private fun InfoCard(title: String, body: String) {
     Column(
         Modifier
@@ -1168,6 +1369,21 @@ private fun t(lang: String, ru: String, ky: String, en: String): String = when (
     "ky" -> ky
     "en" -> en
     else -> ru
+}
+
+private fun isValidCoordinateTriplet(value: String?): Boolean {
+    val parts = value?.split(",")?.map { it.trim() } ?: return false
+    return parts.size == 3 && parts.all { it.toIntOrNull() != null }
+}
+
+private fun startMarkerOverlayService(context: Context) {
+    val intent = Intent(context, MarkerOverlayService::class.java)
+        .setAction(MarkerOverlayService.ACTION_REFRESH)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(intent)
+    } else {
+        context.startService(intent)
+    }
 }
 
 private fun inspectPackArchive(context: Context, uri: Uri, lang: String): List<ResourcePack> {
