@@ -462,7 +462,7 @@ class MarkerOverlayService : Service() {
             textSize = 12f
             setPadding(dp(8), dp(9), dp(8), dp(9))
             background = roundedBackground(selectedColor(), Color.WHITE, dp(9))
-            setOnClickListener {
+            setOnClickListener { button ->
                 val prices = pricesField.text.toString()
                     .split(",", ";", " ", "\n")
                     .mapNotNull { it.trim().toLongOrNull() }
@@ -493,7 +493,7 @@ class MarkerOverlayService : Service() {
                 itemField.clearFocus()
                 pricesField.clearFocus()
                 (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .hideSoftInputFromWindow(calculate.windowToken, 0)
+                    .hideSoftInputFromWindow(button.windowToken, 0)
                 result.append("\n${t(lang, "Команда скопирована", "Буйрук көчүрүлдү", "Command copied")}")
             }
         }
