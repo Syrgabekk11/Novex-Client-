@@ -192,5 +192,6 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 
 ## D. Current build status
 - Source version: 0.3.0.
-- Build and device-test status must be updated after the current GitHub Actions run completes.
-- This ZIP is an Android Studio source project, not an APK.
+- GitHub Actions run `50795232154` completed successfully; the debug APK artifact was produced.
+- The APK has not been installed or tested on a physical Android/Minecraft device.
+- The original uploaded ZIP is an Android Studio source project, not an APK.
