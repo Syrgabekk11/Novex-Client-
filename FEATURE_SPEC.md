@@ -213,6 +213,6 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 
 ## D. Current build status
 - Source version: 0.8.0.
-- The 0.8.0 APK build is pending GitHub Actions validation.
+- GitHub Actions run `50817337666` completed successfully; its debug APK was verified as a valid APK archive.
 - The APK has not been installed or tested on a physical Android/Minecraft device.
 - The original uploaded ZIP is an Android Studio source project, not an APK.
