@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 overlayMarkerEnabled = overlayMarkerEnabled,
                 onImportPack = { packPicker.launch(arrayOf("*/*")) },
                 onRefreshMinecraft = ::refreshMinecraftVersion,
-                onOverlayEnabledChange = ::setOverlayMarkerEnabled
+                onOverlayEnabledChange = ::updateOverlayMarkerEnabled
             )
         }
     }
@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setOverlayMarkerEnabled(enabled: Boolean) {
+    private fun updateOverlayMarkerEnabled(enabled: Boolean) {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val lang = prefs.getString("lang", "ru") ?: "ru"
         if (!enabled) {
