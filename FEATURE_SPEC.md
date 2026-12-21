@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.2.0
+**Current source version:** 0.3.0
 **Platform:** Android companion app for Minecraft Bedrock
 
-> IMPORTANT FOR DEVELOPERS (including Claude): This document describes both what is implemented in source version 0.2.0 and the agreed feature backlog. Do not represent planned items as implemented. The current project is a companion app; no Minecraft process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.3.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. The current project is a companion app; no process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.2.0
+## A. Implemented in source version 0.3.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -48,21 +48,31 @@
 - Event HUD toggle.
 - Advanced Minimap toggle.
 - Underground View toggle.
-- Settings persistence exists for language, Fast Drop, delay and performance mode.
+- Language and settings preferences persist locally.
 
-**Limitations:** Fast Drop does not change Minecraft touch handling. Event HUD has no event feed. Minimap and Underground View are preference controls only; no world or chunk data is read.
+**Limitations:** All three languages cover app UI, but Fast Drop does not change Minecraft touch handling. Event HUD has no event feed. Minimap and Underground View are preference controls only; no world or chunk data is read.
 
-### 5. Resource Packs — file picker implemented
-- Open Android document picker for a user-selected file.
-- Retain read permission for the selected URI.
-- Display the selected file name.
+### 5. Resource Pack Manager — local catalog and handoff
+- Imports ZIP-based `.mcpack`, `.mcaddon`, and `.zip` archives selected through Android's document picker.
+- Reads `manifest.json` name/version and `pack_icon.png` when present.
+- Lists imported packs with enable/disable preferences and NOVEX-local priority ordering.
+- Persists pack metadata and user selections.
+- Shares the selected archive with Android apps so the user can choose Minecraft.
 
-**Limitation:** The selected pack is not installed into Minecraft or modified by this app.
+**Limitations:** Switches and ordering only define NOVEX's desired queue; they do not activate/deactivate packs in Minecraft. Import handoff is not treated as successful installation, and the game state is not read back. There is no public Android/Bedrock API to change an active world's pack stack or identify the current world. Applying packs must be completed in Minecraft and commonly requires reloading/rejoining; multiplayer servers may enforce their own packs.
 
-### 6. App shell and UI — implemented
+### 6. Minecraft compatibility and Off-hand guidance
+- Checks whether the Minecraft Bedrock package is installed and displays its version when Android exposes it.
+- Explains the requested Bedrock 26.70 target and makes clear that this source has not been device-tested against that version.
+- Documents that Off-hand Parity is a per-world Minecraft experiment which NOVEX cannot inspect or verify.
+- Provides guidance to use Minecraft's own inventory and touch controls for supported off-hand items.
+
+**Limitations:** Android exposes no official Bedrock API for checking world experiments, injecting touch/gamepad input, or swapping the main/off hand. The app intentionally does not display a nonfunctional OFF-HAND overlay button. It also cannot detect a server/world session or claim that a swap occurred.
+
+### 7. App shell and UI — implemented
 - Dark Compose Material 3 interface.
 - NOVEX CLIENT title and gradient N mark.
-- Navigation tabs: Home, Auction, Hotkeys, Markers, Settings.
+- Navigation tabs: Home, Auction, Hotkeys, Markers, Resource Packs, Compatibility, Settings.
 - Introductory status cards.
 - Android application ID `com.novex.client`.
 
@@ -173,7 +183,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 
 ## C. Implementation instructions
 1. Read this file and `README.md` before changing the project.
-2. Preserve the existing working 0.2.0 features unless a change is required to fix a bug.
+2. Preserve the existing working features unless a change is required to fix a bug.
 3. Implement backlog items in small, testable increments.
 4. For every feature, distinguish UI mockup, locally working feature, and real Minecraft/server integration.
 5. Do not add fake live data, fake status indicators, or controls that imply an integration that does not exist.
@@ -181,6 +191,6 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.2.0.
-- The project source has not been confirmed as successfully compiled or device-tested in the current environment.
+- Source version: 0.3.0.
+- Build and device-test status must be updated after the current GitHub Actions run completes.
 - This ZIP is an Android Studio source project, not an APK.
