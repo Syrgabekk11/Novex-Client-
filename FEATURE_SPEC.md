@@ -2,12 +2,12 @@
 
 **Project:** NOVEX CLIENT
 **Android application ID:** `com.novex.client`
-**Current source version:** 0.8.0
+**Current source version:** 0.9.0
 **Platform:** Android launcher for the separately installed Minecraft Bedrock app
 
-> IMPORTANT FOR DEVELOPERS: This document describes what is implemented in source version 0.8.0 and the remaining backlog. Do not represent planned items or unavailable Minecraft integrations as implemented. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
+> IMPORTANT FOR DEVELOPERS: This document distinguishes NOVEX-local tools from unavailable Minecraft integrations. NOVEX opens the separately installed game; it does not embed into or modify Minecraft. No process injection, hidden memory reading, anti-cheat bypass, or unauthorized game control is included.
 
-## A. Implemented in source version 0.8.0
+## A. Implemented in source version 0.9.0
 
 ### 1. Auction Assistant — partially implemented
 - Text field for item name.
@@ -16,7 +16,8 @@
 - Price adjustment slider from -30% to +30%.
 - Recommended price calculation.
 - Confirmation-preference checkbox in the UI.
-- Copies `/ah sell <recommended-price>` to the Android clipboard.
+- Calculates both mean and median from manually entered positive numeric prices.
+- Copies `/ah sell <recommended-price>` to the Android clipboard after the confirmation preference is enabled.
 - Clear item name and entered prices.
 
 **Limitations:** Item identification is manual. Auction prices are not fetched from a server or website. The app does not execute the command in Minecraft. The confirmation checkbox is currently a UI preference and does not perform an in-game sale workflow.
@@ -63,7 +64,7 @@
 
 ### 6. Minecraft compatibility and Off-hand guidance
 - Checks whether the Minecraft Bedrock package is installed and displays its version when Android exposes it.
-- Explains the requested Bedrock 26.70 target and makes clear that this source has not been device-tested against that version.
+- Explains the requested Bedrock 26.71 target and makes clear that this source has not been device-tested against that version.
 - Documents that Off-hand Parity is a per-world Minecraft experiment which NOVEX cannot inspect or verify.
 - Provides guidance to use Minecraft's own inventory and touch controls for supported off-hand items.
 
@@ -97,19 +98,48 @@
 
 **Limitations:** This is a standard Android overlay, not an embedded Minecraft menu, and it requires the Android display-over-other-apps permission. It does not read or alter Minecraft state, inject game input, track player position, or render terrain. Coordinates and auction data are manual; commands are not sent to Minecraft. Android/device support determines whether blur is visible; opacity remains configurable independently.
 
-## B. Agreed feature backlog — NOT IMPLEMENTED unless explicitly listed in section A
+### 10. Training, visual and HUD tool center — implemented as NOVEX-only features
+- Aim Trainer runs a timed tap-target round with hit count, accuracy, target-size and sensitivity settings.
+- Crosshair editor renders an adjustable local preview (color, size, gap and thickness).
+- Hit and sword-swing controls trigger local animated previews with an adjustable speed and a reduced-motion option.
+- Visual Lab renders a standalone preview scene. Toggles for Player ESP, Chest/Container ESP, Tracers, Hit Particles, Fog, Full Bright, Hat Visual, Jump Ring and Target Line change elements in this preview; color, scale and opacity are adjustable.
+- HUD editor allows per-widget enable/disable, position, size, opacity and color for FPS, CPS, Armor, Effects, Coordinates, Keystrokes, Ping, Clock and Events. It shows a label/layout preview only; it does not fabricate game values.
 
-The following is the requested roadmap. These entries are specifications for future development, not claims about the current APK or source code.
+**Limitations:** These are app-side training scenes, previews and saved preferences. There is no Bedrock API connection; ESP-style controls do not detect players, containers, blocks or hits and none of these settings changes Minecraft.
 
-### Combat
-- Aim Trainer (standalone practice/training UI only).
-- Aim Settings (training sensitivity/configuration).
-- Crosshair Editor.
-- Pixel Crosshair.
-- Hit Animation (app-side visual preview only).
-- Sword Swing Animation (app-side visual preview only).
+### 11. Controls and inventory helpers — implemented as local references
+- Offhand guide explains how to use supported Minecraft Bedrock experiments and native controls; NOVEX does not show a fake item-swap button.
+- Left/right-hand profile preferences, sensitivity/ViewModel reference sliders, and a nine-slot user-labeled quickbar are saved locally.
+- Hold Inventory and Inventory Helper preferences are locally saved and described as reminders only.
 
-### Visuals
+**Limitations:** Android does not expose a supported way for NOVEX to inject touch input or alter player movement, hand selection or inventory. Auto Sprint, Toggle Sprint and other gameplay effects are not claimed.
+
+### 12. Server tools and Particle Studio — implemented as local utilities
+- Server helper cards retain user-provided notes and commands for Hive, Lifeboat, Funtime and Loot; a command can be copied explicitly.
+- TNT Timer is an adjustable local countdown. Snowball Distance is calculated from user-entered speed and flight time.
+- Auction Helper directs users to the manual-price calculator described above.
+- Particle Studio animates a NOVEX-only preview with adjustable color, speed, density and direction and a persisted disable/reduced-effects option.
+
+**Limitations:** No server APIs, live market/event feeds, in-world TNT detection or projectile telemetry are connected. Calculations use only values the user enters.
+
+### 13. Performance Center and settings profiles — implemented
+- Performance Center estimates NOVEX's own rendered frames, refreshes Android battery level and battery temperature when exposed, and reads system power-save/thermal status where supported.
+- Performance/Balanced/Battery Saver preferences affect NOVEX's own animation/particle previews. Low-effects and frame-monitor pause options reduce NOVEX-side work.
+- Profiles save/load up to 20 named NOVEX settings snapshots. Versioned JSON config import/export validates the schema, setting names, field types and file size.
+- Reset clears app/menu/feature preferences while preserving imported packs, user files, hotkeys, markers and saved profiles.
+- Theme settings persist a selected accent palette and apply it to the launcher UI.
+- Main screens and tool controls provide Russian, Kyrgyz and English labels.
+
+**Limitations:** Metrics are not Minecraft FPS or ping, and no Minecraft performance increase is promised. Battery temperature may be unavailable. No background service runs for the local FPS estimate.
+
+## B. Integration limits and remaining work
+
+Direct in-game effects remain unavailable and are not represented by NOVEX preview toggles. These entries require an authorized Minecraft/Bedrock or server integration before they can be claimed as gameplay features:
+
+### Combat integration
+- Pixel crosshair export format and exact Bedrock-compatible installation workflow remain unverified. Local crosshair preview is implemented.
+
+### In-game visuals
 - Player ESP — only if implemented through an authorized, server-provided or user-provided data feed; no hidden player detection.
 - Chest ESP — only from authorized exposed data; no hidden-world scanning.
 - Container ESP — only from authorized exposed data.
@@ -121,7 +151,7 @@ The following is the requested roadmap. These entries are specifications for fut
 - Jump Ring — app-side visual preview.
 - Target Line — training/preview UI only.
 
-### HUD
+### In-game HUD data
 - FPS Counter.
 - CPS Counter.
 - Armor HUD.
@@ -132,7 +162,7 @@ The following is the requested roadmap. These entries are specifications for fut
 - Clock HUD.
 - Event HUD, backed by a verified server/event data source.
 
-### Movement
+### In-game movement and hand controls
 - Auto Sprint.
 - Toggle Sprint.
 - ViewModel settings.
@@ -141,7 +171,7 @@ The following is the requested roadmap. These entries are specifications for fut
 
 These require supported Minecraft/Bedrock integration to affect gameplay. Without it, provide configuration or educational UI only; do not claim they control the game.
 
-### Inventory
+### In-game inventory
 - Hold Inventory.
 - Inventory Helper.
 - Quick Inventory.
@@ -149,7 +179,7 @@ These require supported Minecraft/Bedrock integration to affect gameplay. Withou
 
 These require a supported integration to manipulate in-game inventory. A companion-only implementation must not claim to change Minecraft inventory behavior.
 
-### Server Helpers
+### Live server helpers
 - Hive Helper.
 - Lifeboat Helper.
 - Funtime Helper.
@@ -160,7 +190,7 @@ These require a supported integration to manipulate in-game inventory. A compani
 
 Use documented server APIs or user-entered data. Do not fabricate live server information. Auction Helper may use manual price entry and prepare a command for user confirmation.
 
-### Particles
+### In-game particles
 - Star Particles.
 - Fog Particles.
 - Particle Color.
@@ -170,7 +200,7 @@ Use documented server APIs or user-entered data. Do not fabricate live server in
 
 These can be implemented as NOVEX app previews/settings unless a legitimate game API is available.
 
-### Performance
+### Minecraft performance controls
 - Performance Mode.
 - Balanced Mode.
 - Battery Saver.
@@ -184,15 +214,8 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 
 **Performance requirement:** Optimize NOVEX's own UI, overlay and background workload. Offer practical Minecraft graphics/refresh-rate guidance where appropriate. Do not promise guaranteed Minecraft FPS increases or override Android thermal limits.
 
-### Settings and profiles
-- Menu Settings.
-- Theme Settings.
-- Animation Settings.
-- Sound Settings.
-- Profile Manager.
-- Save Config.
-- Load Config.
-- Reset Settings.
+### Additional settings
+- Sound effects are not currently implemented. Existing menu styling, preview colors, animation controls and local profiles are implemented as described above.
 
 ### Additional agreed ideas / integration constraints
 - Language support: Kyrgyz, Russian, English.
@@ -205,14 +228,14 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 ## C. Implementation instructions
 1. Read this file and `README.md` before changing the project.
 2. Preserve the existing working features unless a change is required to fix a bug.
-3. Implement backlog items in small, testable increments.
-4. For every feature, distinguish UI mockup, locally working feature, and real Minecraft/server integration.
+3. Implement remaining integration work in small, testable increments.
+4. For every feature, distinguish NOVEX-local behavior from real Minecraft/server integration.
 5. Do not add fake live data, fake status indicators, or controls that imply an integration that does not exist.
-6. Update this document after each implementation: move a feature from backlog to implemented only after its code exists and has been tested.
+6. Update this document after each implementation and validation pass.
 7. Keep the app a legitimate companion app; do not add process injection, hidden memory access, anti-cheat evasion, or unauthorized automation.
 
 ## D. Current build status
-- Source version: 0.8.0.
-- GitHub Actions run `50817337666` completed successfully; its debug APK was verified as a valid APK archive.
-- The APK has not been installed or tested on a physical Android/Minecraft device.
-- The original uploaded ZIP is an Android Studio source project, not an APK.
+- Source version: 0.9.0.
+- Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, compile/target SDK 35, min SDK 26.
+- Debug build and CI status must be recorded after the 0.9.0 workflow run.
+- No feature has been tested on a physical Android/Minecraft device unless explicitly recorded.

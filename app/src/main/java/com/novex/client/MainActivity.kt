@@ -80,6 +80,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipInputStream
+import kotlin.math.roundToLong
 
 private const val MINECRAFT_PACKAGE = "com.mojang.minecraftpe"
 private const val PREFS_NAME = "novex_settings"
@@ -140,6 +141,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    private val configExporter =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+            if (uri != null) {
+                try {
+                    exportNovexSettings(this, uri)
+                    toast(this, t(language(), "Настройки экспортированы", "Жөндөөлөр экспорттолду", "Settings exported"))
+                } catch (_: IOException) {
+                    toast(this, t(language(), "Не удалось сохранить конфигурацию", "Конфигурацияны сактоо мүмкүн болгон жок", "Could not save configuration"))
+                } catch (_: SecurityException) {
+                    toast(this, t(language(), "Нет доступа к выбранному файлу", "Тандалган файлга уруксат жок", "Cannot access the selected file"))
+                }
+            }
+        }
+    private val configImporter =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) {
+                try {
+                    if (importNovexSettings(this, uri)) {
+                        toast(this, t(language(), "Настройки импортированы", "Жөндөөлөр импорттолду", "Settings imported"))
+                        recreate()
+                    } else {
+                        toast(this, t(language(), "Файл конфигурации не подходит или повреждён", "Конфигурация файлы туура эмес же бузулган", "Config file is invalid or damaged"))
+                    }
+                } catch (_: IOException) {
+                    toast(this, t(language(), "Не удалось прочитать конфигурацию", "Конфигурацияны окуу мүмкүн болгон жок", "Could not read configuration"))
+                } catch (_: SecurityException) {
+                    toast(this, t(language(), "Нет доступа к выбранному файлу", "Тандалган файлга уруксат жок", "Cannot access the selected file"))
+                }
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -147,7 +178,7 @@ class MainActivity : ComponentActivity() {
         importedPacks.addAll(loadPacks(prefs))
         localFiles.addAll(loadLocalFiles(prefs))
         overlayMarkerEnabled = prefs.getBoolean(MarkerOverlayService.PREF_ENABLED, false)
-        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 8)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 9)
         refreshMinecraftVersion()
         setContent {
             NovexApp(
@@ -168,7 +199,21 @@ class MainActivity : ComponentActivity() {
                 onOpenFile = { uri -> openLocalFile(uri) },
                 onRefreshMinecraft = ::refreshMinecraftVersion,
                 onOverlayEnabledChange = ::updateOverlayMarkerEnabled,
-                onLaunchMinecraft = ::launchMinecraftWithMenu
+                onLaunchMinecraft = ::launchMinecraftWithMenu,
+                onExportConfig = { configExporter.launch("novex-config.json") },
+                onImportConfig = { configImporter.launch(arrayOf("application/json", "text/json", "*/*")) },
+                onReloadConfig = { recreate() },
+                onResetConfig = {
+                    stopService(
+                        Intent(this, MarkerOverlayService::class.java)
+                            .setAction(MarkerOverlayService.ACTION_STOP)
+                    )
+                    clearNovexSettings(getSharedPreferences(PREFS_NAME, MODE_PRIVATE))
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                        .putBoolean(MarkerOverlayService.PREF_ENABLED, false)
+                        .apply()
+                    recreate()
+                }
             )
         }
     }
@@ -227,7 +272,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 8)
+        requestedTab = intent.getIntExtra(MarkerOverlayService.EXTRA_OPEN_TAB, 0).coerceIn(0, 9)
     }
 
     override fun onResume() {
@@ -484,10 +529,17 @@ private fun NovexApp(
     onOpenFile: (String) -> Unit,
     onRefreshMinecraft: () -> Unit,
     onOverlayEnabledChange: (Boolean) -> Unit,
-    onLaunchMinecraft: () -> Unit
+    onLaunchMinecraft: () -> Unit,
+    onExportConfig: () -> Unit,
+    onImportConfig: () -> Unit,
+    onReloadConfig: () -> Unit,
+    onResetConfig: () -> Unit
 ) {
     val prefs = remember { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(prefs.getString("lang", "ru") ?: "ru") }
+    var accent by remember {
+        mutableStateOf(Color(prefs.getInt("theme_accent", Accent.toArgb())))
+    }
     var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
     var skin by remember(initialSkinBitmap) {
         mutableStateOf(initialSkinBitmap?.copy(Bitmap.Config.ARGB_8888, true))
@@ -531,6 +583,9 @@ private fun NovexApp(
             lower + (upper - lower) / 2
         }
     }
+    val average = enteredPrices.takeIf { it.isNotEmpty() }?.let {
+        (it.sumOf(Long::toDouble) / it.size).roundToLong()
+    }
     val recommended = median?.let { (it * (100 + adjustment) / 100).coerceAtLeast(1) }
     val tabs = listOf(
         t(lang, "Главная", "Башкы бет", "Home"),
@@ -541,14 +596,15 @@ private fun NovexApp(
         t(lang, "Совместимость", "Шайкештик", "Compatibility"),
         t(lang, "Настройки", "Жөндөөлөр", "Settings"),
         t(lang, "Файлы", "Файлдар", "Files"),
-        t(lang, "Скин", "Скин", "Skin")
+        t(lang, "Скин", "Скин", "Skin"),
+        t(lang, "Инструменты", "Куралдар", "Tools")
     )
 
     MaterialTheme(
         colorScheme = darkColorScheme(
             background = Bg,
             surface = Panel,
-            primary = Accent,
+            primary = accent,
             onBackground = Color.White,
             onSurface = Color.White
         )
@@ -638,7 +694,7 @@ private fun NovexApp(
                         item {
                             Text(
                                 t(lang, "ПОМОЩНИК АУКЦИОНА", "АУКЦИОН ЖАРДАМЧЫСЫ", "AUCTION ASSISTANT"),
-                                color = Accent,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -683,6 +739,11 @@ private fun NovexApp(
                                 "${t(lang, "Медианная цена", "Медианалык баа", "Median price")}: ${median ?: "—"}",
                                 fontWeight = FontWeight.Bold
                             )
+                            Text(
+                                "${t(lang, "Средняя цена", "Орточо баа", "Average price")}: ${average ?: "—"}",
+                                color = Muted,
+                                fontSize = 12.sp
+                            )
                         }
                         item {
                             Text(
@@ -699,7 +760,7 @@ private fun NovexApp(
                         item {
                             Text(
                                 "${t(lang, "Рекомендуемая цена", "Сунушталган баа", "Recommended price")}: ${recommended ?: "—"}",
-                                color = Accent,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -722,7 +783,7 @@ private fun NovexApp(
                         }
                         item {
                             Button(
-                                enabled = recommended != null && itemName.isNotBlank(),
+                                enabled = recommended != null && itemName.isNotBlank() && autoSellConfirm,
                                 onClick = {
                                     copyText(context, "/ah sell $recommended")
                                     toast(
@@ -759,7 +820,7 @@ private fun NovexApp(
                         item {
                             Text(
                                 t(lang, "КОМАНДНЫЕ КНОПКИ", "БУЙРУК БАСЫЧТАРЫ", "COMMAND HOTKEYS"),
-                                color = Accent,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -838,7 +899,7 @@ private fun NovexApp(
                         item {
                             Text(
                                 t(lang, "МЕТКИ КАРТЫ", "КАРТА БЕЛГИЛЕРИ", "MAP MARKERS"),
-                                color = Accent,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -926,7 +987,7 @@ private fun NovexApp(
 
                     6 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
-                            Text(t(lang, "НАСТРОЙКИ", "ЖӨНДӨӨЛӨР", "SETTINGS"), color = Accent, fontWeight = FontWeight.Bold)
+                            Text(t(lang, "НАСТРОЙКИ", "ЖӨНДӨӨЛӨР", "SETTINGS"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
                         item { Text(t(lang, "Язык", "Тил", "Language"), color = Muted) }
                         item {
@@ -943,6 +1004,35 @@ private fun NovexApp(
                                 }
                             }
 
+                        }
+                        item {
+                            Text(
+                                t(lang, "Цвет темы", "Теманын түсү", "Theme color"),
+                                color = Muted
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                listOf(
+                                    Color(0xFF9B75FF),
+                                    Color(0xFF258BFF),
+                                    Color(0xFFFF4F75),
+                                    Color(0xFF27C781)
+                                ).forEach { color ->
+                                    Box(
+                                        Modifier
+                                            .size(32.dp)
+                                            .background(color, RoundedCornerShape(10.dp))
+                                            .border(
+                                                width = if (accent == color) 3.dp else 1.dp,
+                                                color = if (accent == color) Color.White else Muted,
+                                                shape = RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable {
+                                                accent = color
+                                                prefs.edit().putInt("theme_accent", color.toArgb()).apply()
+                                            }
+                                    )
+                                }
+                            }
                         }
                         item {
                             ToggleRow(
@@ -1041,7 +1131,7 @@ private fun NovexApp(
                         item {
                             InfoCard(
                                 "NOVEX CLIENT",
-                                t(lang, "Версия 0.8.0 • com.novex.client", "Версия 0.8.0 • com.novex.client", "Version 0.8.0 • com.novex.client")
+                                t(lang, "Версия 0.9.0 • com.novex.client", "Версия 0.9.0 • com.novex.client", "Version 0.9.0 • com.novex.client")
                             )
                         }
                     }
@@ -1068,6 +1158,16 @@ private fun NovexApp(
                         skin?.setPixel(x, y, color)
                         skinRevision++
                     }
+
+                    9 -> FeatureCenterScreen(
+                        context = context,
+                        lang = lang,
+                        prefs = prefs,
+                        onExportConfig = onExportConfig,
+                        onImportConfig = onImportConfig,
+                        onReloadConfig = onReloadConfig,
+                        onResetConfig = onResetConfig
+                    )
                 }
             }
         }
@@ -1083,7 +1183,7 @@ private fun FileManagerScreen(
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
-            Text(t(lang, "ФАЙЛЫ УСТРОЙСТВА", "ТҮЗМӨКТӨГҮ ФАЙЛДАР", "DEVICE FILES"), color = Accent, fontWeight = FontWeight.Bold)
+            Text(t(lang, "ФАЙЛЫ УСТРОЙСТВА", "ТҮЗМӨКТӨГҮ ФАЙЛДАР", "DEVICE FILES"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(
                 t(
                     lang,
@@ -1150,7 +1250,7 @@ private fun SkinEditorScreen(
     )
     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
-            Text(t(lang, "РЕДАКТОР СКИНОВ", "СКИН РЕДАКТОРУ", "SKIN EDITOR"), color = Accent, fontWeight = FontWeight.Bold)
+            Text(t(lang, "РЕДАКТОР СКИНОВ", "СКИН РЕДАКТОРУ", "SKIN EDITOR"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(
                 t(
                     lang,
@@ -1181,7 +1281,7 @@ private fun SkinEditorScreen(
                             .background(color, RoundedCornerShape(7.dp))
                             .border(
                                 width = if (selectedColor == color) 3.dp else 1.dp,
-                                color = if (selectedColor == color) Accent else Muted,
+                                color = if (selectedColor == color) MaterialTheme.colorScheme.primary else Muted,
                                 shape = RoundedCornerShape(7.dp)
                             )
                             .clickable { selectedColor = color }
@@ -1270,7 +1370,7 @@ private fun ResourcePacksScreen(
         item {
             Text(
                 t(lang, "МЕНЕДЖЕР РЕСУРС-ПАКОВ", "РЕСУРСТУК ТОПТОМ МЕНЕДЖЕРИ", "RESOURCE PACK MANAGER"),
-                color = Accent,
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -1339,7 +1439,7 @@ private fun ResourcePacksScreen(
                     } else {
                         t(lang, "В очереди NOVEX: выключен", "NOVEX кезегинде: өчүрүлгөн", "NOVEX queue: disabled")
                     },
-                    color = if (pack.enabled) Accent else Muted,
+                    color = if (pack.enabled) MaterialTheme.colorScheme.primary else Muted,
                     fontSize = 11.sp
                 )
                 Text(
@@ -1448,7 +1548,7 @@ private fun CompatibilityScreen(
 ) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
-            Text(t(lang, "СОВМЕСТИМОСТЬ", "ШАЙКЕШТИК", "COMPATIBILITY"), color = Accent, fontWeight = FontWeight.Bold)
+            Text(t(lang, "СОВМЕСТИМОСТЬ", "ШАЙКЕШТИК", "COMPATIBILITY"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
         item {
             InfoCard(
@@ -1461,9 +1561,9 @@ private fun CompatibilityScreen(
             Text(
                 t(
                     lang,
-                    "Запрошенная цель: Bedrock 26.70. Версия 26.70 и более ранние версии не тестировались в этой среде. NOVEX не управляет игровым процессом.",
-                    "Суралган максат: Bedrock 26.70. 26.70 жана андан мурдагы версиялар бул чөйрөдө текшерилген эмес. NOVEX коштоочусунун функциялары оюнду башкарбайт.",
-                    "Requested target: Bedrock 26.70. Version 26.70 and earlier versions have not been tested here. NOVEX companion features do not control gameplay."
+                    "Запрошенная цель: Bedrock 26.71. Эта версия не тестировалась на устройстве. NOVEX не управляет игровым процессом.",
+                    "Суралган максат: Bedrock 26.71. Бул версия түзмөктө текшерилген эмес. NOVEX оюнду башкарбайт.",
+                    "Requested target: Bedrock 26.71. This version has not been device-tested. NOVEX does not control gameplay."
                 ),
                 color = Muted,
                 fontSize = 12.sp
@@ -1552,7 +1652,7 @@ private fun LauncherHero(
         Text("NOVEX CLIENT", fontSize = 25.sp, fontWeight = FontWeight.Black)
         Text(
             t(lang, "ЛАУНЧЕР BEDROCK", "BEDROCK ЛАУНЧЕРИ", "BEDROCK LAUNCHER"),
-            color = Accent,
+            color = MaterialTheme.colorScheme.primary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )

@@ -1,4 +1,4 @@
-# NOVEX CLIENT 0.8.0
+# NOVEX CLIENT 0.9.0
 
 Updated from the user's uploaded NexoraClient Android Studio project.
 
@@ -15,15 +15,24 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Auction calculator inside the floating menu: enter the item and comparison prices, adjust the recommended price, and copy `/ah sell <price>` to the clipboard. It does not send commands to Minecraft.
 - Device file picker for user-selected documents and a 64×64 pixel skin editor with PNG import/export, available from the launcher before starting Minecraft.
 - Shared angular N logo with a red-magenta-blue gradient in the launcher and floating N button.
+- Standalone Aim Trainer with a timed round, target-hit scoring, accuracy, target size, and sensitivity settings.
+- Crosshair editor and hit/swing animation previews with adjustable size, gap, thickness, color, and speed. These previews are rendered only by NOVEX.
+- Visual Lab with adjustable color, scale, and opacity, and local preview toggles for ESP-style boxes, containers, tracers, particles, fog, brightness, hats, jump rings, and target lines.
+- HUD layout editor with per-widget enablement and individual position, size, opacity, and color preferences. It intentionally shows labeled previews rather than fabricated Minecraft telemetry.
+- Controls reference with an Offhand guide, local hand/view-model preferences, and a persisted nine-slot inventory label list; no Minecraft input or inventory is changed.
+- Server tools with persistent user notes/commands, an adjustable local TNT countdown, and a snowball distance estimate from user-entered speed and time.
+- Particle Studio with an animated local preview and adjustable color, density, speed, direction, and reduced-effects mode.
+- Performance Center displaying NOVEX's own rendered-frame estimate, Android battery/thermal status where available, and real local reduced-motion/particle/background-monitor preferences.
+- Settings profiles and validated JSON import/export for NOVEX preferences, plus a reset action that preserves resource packs, files, hotkeys, markers, and saved profiles.
 
 ## Important limitations
-NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The floating menu requires Android's display-over-other-apps permission and does not read or control the Minecraft world. It can display coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND or auto-mining control is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The auction calculator only prepares a clipboard command. The installed version can be displayed, but Bedrock 26.70 and earlier versions have not been device-tested.
+NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The floating menu requires Android's display-over-other-apps permission and does not read or control the Minecraft world. It can display coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, reading game telemetry, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND or auto-mining control is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The auction calculator only prepares a clipboard command. Visual and HUD options are NOVEX-local previews and preferences; ESP labels do not detect players, blocks, containers, or any world state. The Performance Center does not measure another process's FPS or ping, and Android temperature can be unavailable on some devices. The installed version can be displayed, but Bedrock 26.71 has not been device-tested.
 
-Auction prices are entered manually and commands are copied, not sent to Minecraft. Map markers are stored locally but are not drawn in the world. The minimap, underground view, Event HUD, and Fast Drop are preference controls only.
+Auction prices are entered manually and commands are copied, not sent to Minecraft. Map markers are stored locally but are not drawn in the world. The minimap, underground view, Event HUD, and Fast Drop remain preferences only. Movement and inventory presets do not affect Minecraft controls. Server notes, TNT timing, and distance calculations are local utilities and do not receive server telemetry.
 
 No anti-cheat bypass, process injection, or hidden game-memory access is included.
 ## Build
-Open in Android Studio using JDK 17, Android SDK Platform 35 and Gradle 8.9. Run `:app:assembleDebug`.
+Open in Android Studio using JDK 17, Android SDK Platform 35 and Gradle 8.9. Run `:app:assembleDebug`. The debug APK is unsigned for release distribution; create and protect your own signing key for a release build.
 
 ## Feature inventory for AI coding assistants
 See [`FEATURE_SPEC.md`](FEATURE_SPEC.md) for the complete feature inventory, remaining backlog, integration limitations, and development instructions. Read that file before making changes. Planned features must not be described as already implemented.

@@ -32,6 +32,7 @@ import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 class MarkerOverlayService : Service() {
     private lateinit var windowManager: WindowManager
@@ -291,7 +292,8 @@ class MarkerOverlayService : Service() {
             t(lang, "Метки", "Белгилер", "Markers") to 3,
             t(lang, "Ресурсы", "Ресурстар", "Packs") to 4,
             t(lang, "Совместимость", "Шайкештик", "Compatibility") to 5,
-            t(lang, "Настройки", "Жөндөөлөр", "Settings") to 6
+            t(lang, "Настройки", "Жөндөөлөр", "Settings") to 6,
+            t(lang, "Инструменты", "Куралдар", "Tools") to 9
         )
         links.chunked(2).forEach { rowItems ->
             val row = LinearLayout(this).apply {
@@ -484,8 +486,10 @@ class MarkerOverlayService : Service() {
                     val high = prices[prices.size / 2]
                     low + (high - low) / 2
                 }
+                val average = (prices.sumOf { it.toDouble() } / prices.size).roundToLong()
                 val recommended = (median * (100L + adjustment.progress - 30) / 100L).coerceAtLeast(1L)
-                result.text = "${t(lang, "Средняя", "Медиана", "Median")}: $median\n" +
+                result.text = "${t(lang, "Медиана", "Медиана", "Median")}: $median\n" +
+                    "${t(lang, "Средняя", "Орточо", "Average")}: $average\n" +
                     "${t(lang, "Цена", "Баасы", "Price")}: $recommended"
                 val command = "/ah sell $recommended"
                 (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
