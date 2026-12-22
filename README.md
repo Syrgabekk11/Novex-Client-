@@ -5,7 +5,7 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 ## Implemented in this build
 - Brand/app ID changed to `NOVEX CLIENT` / `com.novex.client`.
 - Original Minecraft Bedrock launcher screen with a prominent button that opens the installed Minecraft app and a custom lightning-shaped N launcher icon. The app name remains `NOVEX CLIENT`.
-- Auction Assistant: accepts manually entered comparable auction prices, calculates their median, allows a -30% to +30% adjustment, and copies `/ah sell <recommended-price>`.
+- Auction Assistant: accepts manually entered comparable auction prices, calculates their average and median, allows a -30% to +30% adjustment, and copies `/ah sell <recommended-price>` only when confirmation is enabled.
 - Command Hotkeys: add, remove and persist named command shortcuts; tapping Copy puts the command on the clipboard.
 - Map Markers: add/remove named X,Y,Z waypoints and persist them locally.
 - Settings: Russian/Kyrgyz/English throughout the interface; preferences persist locally.
@@ -17,6 +17,7 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Shared angular N logo with a red-magenta-blue gradient in the launcher and floating N button.
 - Standalone Aim Trainer with a timed round, target-hit scoring, accuracy, target size, and sensitivity settings.
 - Crosshair editor and hit/swing animation previews with adjustable size, gap, thickness, color, and speed. These previews are rendered only by NOVEX.
+- Optional short hit sound for successful Aim Trainer targets; it does not play in Minecraft.
 - Visual Lab with adjustable color, scale, and opacity, and local preview toggles for ESP-style boxes, containers, tracers, particles, fog, brightness, hats, jump rings, and target lines.
 - HUD layout editor with per-widget enablement and individual position, size, opacity, and color preferences. It intentionally shows labeled previews rather than fabricated Minecraft telemetry.
 - Controls reference with an Offhand guide, local hand/view-model preferences, and a persisted nine-slot inventory label list; no Minecraft input or inventory is changed.
@@ -24,6 +25,7 @@ Updated from the user's uploaded NexoraClient Android Studio project.
 - Particle Studio with an animated local preview and adjustable color, density, speed, direction, and reduced-effects mode.
 - Performance Center displaying NOVEX's own rendered-frame estimate, Android battery/thermal status where available, and real local reduced-motion/particle/background-monitor preferences.
 - Settings profiles and validated JSON import/export for NOVEX preferences, plus a reset action that preserves resource packs, files, hotkeys, markers, and saved profiles.
+- Theme settings persist a selected accent color for the NOVEX app.
 
 ## Important limitations
 NOVEX is a launcher that opens the separately installed Minecraft Bedrock app; it is not embedded into the game. The floating menu requires Android's display-over-other-apps permission and does not read or control the Minecraft world. It can display coordinates entered by the user; it does not track the player or show terrain. Android provides no official Bedrock API for changing resource packs in an active world, detecting the current world, reading game telemetry, or injecting game input. Pack switches and priorities are NOVEX's saved queue only; Minecraft application is unverified and usually requires applying packs in Minecraft and reloading/rejoining. A server may enforce its own packs. No fake OFF-HAND or auto-mining control is shown: use Minecraft's own inventory/touch controls if the world supports Off-hand Parity. NOVEX cannot verify that experiment or swap items. The auction calculator only prepares a clipboard command. Visual and HUD options are NOVEX-local previews and preferences; ESP labels do not detect players, blocks, containers, or any world state. The Performance Center does not measure another process's FPS or ping, and Android temperature can be unavailable on some devices. The installed version can be displayed, but Bedrock 26.71 has not been device-tested.

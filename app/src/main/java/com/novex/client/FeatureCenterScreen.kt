@@ -2,6 +2,8 @@ package com.novex.client
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -31,12 +33,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -44,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -117,10 +118,6 @@ internal fun clearNovexSettings(prefs: android.content.SharedPreferences) {
     val editor = prefs.edit()
     prefs.all.keys.filter(::isSettingsPreference).forEach(editor::remove)
     editor.apply()
-    PreferenceStates.forget(prefs)
-}
-
-internal fun resetFeaturePreferenceStates(prefs: android.content.SharedPreferences) {
     PreferenceStates.forget(prefs)
 }
 
@@ -204,6 +201,17 @@ private fun TrainingScreen(lang: String, prefs: android.content.SharedPreference
     val crosshairColor = prefColor(prefs, "feature.crosshair.color", Color(0xFF27D6B0))
     var animationTick by remember { mutableIntStateOf(0) }
     val reduceAnimations = prefBoolean(prefs, "feature.reduce_animations", false).value
+    val soundEnabled = prefBoolean(prefs, "feature.sound.enabled", false).value
+    val toneGenerator = remember {
+        try {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 35)
+        } catch (_: IllegalStateException) {
+            null
+        }
+    }
+    DisposableEffect(toneGenerator) {
+        onDispose { toneGenerator?.release() }
+    }
 
     LaunchedEffect(running) {
         if (running) {
@@ -261,6 +269,9 @@ private fun TrainingScreen(lang: String, prefs: android.content.SharedPreference
                                 attempts++
                                 if (distance <= targetFraction) {
                                     hits++
+                                    if (soundEnabled) {
+                                        toneGenerator?.startTone(ToneGenerator.TONE_PROP_ACK, 100)
+                                    }
                                     targetX = Random.nextFloat().coerceIn(0.12f, 0.88f)
                                     targetY = Random.nextFloat().coerceIn(0.12f, 0.88f)
                                     animationTick++
@@ -366,6 +377,16 @@ private fun TrainingScreen(lang: String, prefs: android.content.SharedPreference
             Button(onClick = { animationTick++ }, modifier = Modifier.fillMaxWidth()) {
                 Text(t(lang, "Показать анимацию", "Анимацияны көрсөтүү", "Preview animation"))
             }
+        }
+        item {
+            PreferenceToggle(
+                lang,
+                prefs,
+                "feature.sound.enabled",
+                t(lang, "Звук попадания", "Тийүү үнү", "Hit sound"),
+                t(lang, "Проигрывает короткий сигнал только при попадании в Aim Trainer.", "Aim Trainer бутага тийгенде гана кыска үн чыгарат.", "Plays a short tone only when you hit an Aim Trainer target."),
+                false
+            )
         }
         item {
             AnimationPreview(
@@ -655,6 +676,8 @@ private fun HudPreview(
 @Composable
 private fun ControlsScreen(lang: String, prefs: android.content.SharedPreferences) {
     var offhandGuide by remember { mutableStateOf(false) }
+    val showHoldReminder = prefBoolean(prefs, "feature.inventory.hold", false)
+    val showInventoryGuide = prefBoolean(prefs, "feature.inventory.helper", true)
     val slots = remember {
         mutableStateListOf<String>().apply {
             val saved = prefs.getString("feature.inventory.quickbar", null)
@@ -686,6 +709,17 @@ private fun ControlsScreen(lang: String, prefs: android.content.SharedPreference
             PreferenceSlider(lang, prefs, "feature.controls.viewmodel", t(lang, "Масштаб ViewModel (заметка)", "ViewModel масштабы (эскертме)", "ViewModel scale reference"), 1f, 0.5f..1.5f, 9, format = { "%.1fx".format(it) })
         }
         item {
+            SectionCard(
+                t(lang, "Sprint", "Sprint", "Sprint"),
+                t(
+                    lang,
+                    "Для Auto Sprint или Toggle Sprint открой Minecraft → Settings → Touch и используй штатное управление спринтом. Доступность зависит от версии и раскладки. NOVEX не нажимает игровые кнопки.",
+                    "Auto Sprint же Toggle Sprint үчүн Minecraft → Settings → Touch бөлүмүнөн оюндагы спринт башкаруусун колдон. Мүмкүнчүлүк версияга жана башкарууга жараша өзгөрөт. NOVEX оюн баскычтарын баспайт.",
+                    "For Auto Sprint or Toggle Sprint, open Minecraft → Settings → Touch and use the game's own sprint controls. Availability depends on game version and layout. NOVEX does not press game buttons."
+                )
+            )
+        }
+        item {
             PreferenceToggle(lang, prefs, "feature.controls.left_hand", t(lang, "Левая рука — профиль NOVEX", "Сол кол — NOVEX профили", "Left-hand NOVEX preset"), t(lang, "Сохраняет только предпочтение профиля.", "Профиль тандоосун гана сактайт.", "Stores a profile preference only."), false)
         }
         item {
@@ -712,10 +746,18 @@ private fun ControlsScreen(lang: String, prefs: android.content.SharedPreference
         item {
             PreferenceToggle(
                 lang, prefs, "feature.inventory.hold",
-                t(lang, "Hold Inventory — напоминание", "Hold Inventory — эскертме", "Hold Inventory reminder"),
-                t(lang, "Локальная заметка; игровой инвентарь не блокируется.", "Жергиликтүү эскертме; оюн инвентары кулпуланбайт.", "Local reminder; the game inventory is not locked."),
+                t(lang, "Hold Inventory — показать подсказку", "Hold Inventory — кеңеш көрсөтүү", "Hold Inventory — show guidance"),
+                t(lang, "Включает локальную инструкцию ниже, не блокирует игровой инвентарь.", "Төмөндөгү жергиликтүү кеңешти көрсөтөт, оюн инвентарин кулпулабайт.", "Shows the local guidance below; it does not lock the game inventory."),
                 false
-            )
+            ) { showHoldReminder.value = it }
+        }
+        if (showHoldReminder.value) {
+            item {
+                SectionCard(
+                    t(lang, "Удержание инвентаря", "Инвентарды кармоо", "Hold inventory"),
+                    t(lang, "Используй штатную кнопку инвентаря Minecraft. NOVEX не перехватывает нажатия и не удерживает экран.", "Minecraftтын өз инвентарь баскычын колдон. NOVEX басууларды кармабайт жана экранды кармап турбайт.", "Use Minecraft's own inventory control. NOVEX does not intercept presses or hold the screen.")
+                )
+            }
         }
         item {
             PreferenceToggle(
@@ -723,7 +765,15 @@ private fun ControlsScreen(lang: String, prefs: android.content.SharedPreference
                 t(lang, "Inventory Helper — показывать подсказку", "Inventory Helper — кеңеш көрсөтүү", "Inventory Helper reminder"),
                 t(lang, "Подсказка объясняет, что управление выполняется в Minecraft.", "Башкаруу Minecraftта аткарыларын түшүндүрөт.", "Explains that inventory actions must be performed in Minecraft."),
                 true
-            )
+            ) { showInventoryGuide.value = it }
+        }
+        if (showInventoryGuide.value) {
+            item {
+                SectionCard(
+                    t(lang, "Инвентарь Minecraft", "Minecraft инвентары", "Minecraft inventory"),
+                    t(lang, "Раскладка и быстрые действия зависят от версии Bedrock и настроек управления. NOVEX хранит только подписи слотов, введённые тобой.", "Тизме жана тез аракеттер Bedrock версиясына жана башкаруу жөндөөлөрүнө жараша. NOVEX сен киргизген уячалардын аттарын гана сактайт.", "Layout and quick actions depend on Bedrock version and controls. NOVEX only stores slot labels you enter.")
+                )
+            }
         }
     }
     if (offhandGuide) {
@@ -1289,7 +1339,7 @@ private fun applySettingsSnapshot(
             is Int -> editor.putInt(key, value)
             is Long -> editor.putLong(key, value)
             is Float -> editor.putFloat(key, value)
-            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>())
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
         }
     }
     editor.apply()
@@ -1336,7 +1386,8 @@ private fun PreferenceToggle(
     key: String,
     title: String,
     detail: String,
-    default: Boolean
+    default: Boolean,
+    onChanged: (Boolean) -> Unit = {}
 ) {
     val checked = prefBoolean(prefs, key, default)
     Row(
@@ -1352,6 +1403,7 @@ private fun PreferenceToggle(
             onCheckedChange = {
                 checked.value = it
                 prefs.edit().putBoolean(key, it).apply()
+                onChanged(it)
             }
         )
     }

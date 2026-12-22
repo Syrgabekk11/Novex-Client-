@@ -102,6 +102,7 @@
 - Aim Trainer runs a timed tap-target round with hit count, accuracy, target-size and sensitivity settings.
 - Crosshair editor renders an adjustable local preview (color, size, gap and thickness).
 - Hit and sword-swing controls trigger local animated previews with an adjustable speed and a reduced-motion option.
+- Optional hit sound plays a short Android tone after a successful Aim Trainer target hit.
 - Visual Lab renders a standalone preview scene. Toggles for Player ESP, Chest/Container ESP, Tracers, Hit Particles, Fog, Full Bright, Hat Visual, Jump Ring and Target Line change elements in this preview; color, scale and opacity are adjustable.
 - HUD editor allows per-widget enable/disable, position, size, opacity and color for FPS, CPS, Armor, Effects, Coordinates, Keystrokes, Ping, Clock and Events. It shows a label/layout preview only; it does not fabricate game values.
 
@@ -215,7 +216,7 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 **Performance requirement:** Optimize NOVEX's own UI, overlay and background workload. Offer practical Minecraft graphics/refresh-rate guidance where appropriate. Do not promise guaranteed Minecraft FPS increases or override Android thermal limits.
 
 ### Additional settings
-- Sound effects are not currently implemented. Existing menu styling, preview colors, animation controls and local profiles are implemented as described above.
+- Sound is limited to the optional Aim Trainer hit tone. Existing menu styling, preview colors, animation controls and local profiles are implemented as described above.
 
 ### Additional agreed ideas / integration constraints
 - Language support: Kyrgyz, Russian, English.
