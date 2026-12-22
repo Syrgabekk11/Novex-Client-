@@ -37,6 +37,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -81,7 +82,6 @@ private const val CONFIG_SCHEMA = 1
 private const val MAX_CONFIG_BYTES = 1_048_576
 private val FeaturePanel = Color(0xFF171D2B)
 private val FeatureMuted = Color(0xFFAAB3C5)
-private val FeatureAccent = Color(0xFF9B75FF)
 private val PreviewColors = listOf(
     Color(0xFFFF3B4D),
     Color(0xFFFF43B7),
@@ -145,7 +145,7 @@ internal fun FeatureCenterScreen(
     Column(Modifier.fillMaxSize()) {
         Text(
             t(lang, "ЦЕНТР ИНСТРУМЕНТОВ NOVEX", "NOVEX КУРАЛДАР БОРБОРУ", "NOVEX TOOL CENTER"),
-            color = FeatureAccent,
+            color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 8.dp)
         )
@@ -259,7 +259,7 @@ private fun TrainingScreen(lang: String, prefs: android.content.SharedPreference
                     .fillMaxWidth()
                     .height(230.dp)
                     .background(Color(0xFF090C13), RoundedCornerShape(16.dp))
-                    .border(1.dp, FeatureAccent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
                     .pointerInput(running, targetX, targetY, targetFraction) {
                         detectTapGestures { position ->
                             if (running) {
@@ -845,7 +845,7 @@ private fun ServerToolsScreen(context: Context, lang: String, prefs: android.con
                 ) { Text(if (timerRunning) t(lang, "Отмена", "Токтотуу", "Cancel") else t(lang, "Запустить", "Баштоо", "Start")) }
                 Text(
                     if (timerRunning) "$remaining s" else t(lang, "Готов", "Даяр", "Ready"),
-                    color = FeatureAccent,
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -902,7 +902,7 @@ private fun ServerNoteCard(
         Modifier.fillMaxWidth().background(FeaturePanel, RoundedCornerShape(13.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text(server, color = FeatureAccent, fontWeight = FontWeight.Bold)
+        Text(server, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         OutlinedTextField(
             notes,
             {
@@ -1485,7 +1485,7 @@ private fun MetricCard(title: String, value: String, modifier: Modifier = Modifi
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(title, color = FeatureMuted, fontSize = 10.sp)
-        Text(value, color = FeatureAccent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = MaterialTheme.colorScheme.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
     }
 }
 

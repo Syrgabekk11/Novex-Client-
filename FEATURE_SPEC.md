@@ -238,5 +238,22 @@ These can be implemented as NOVEX app previews/settings unless a legitimate game
 ## D. Current build status
 - Source version: 0.9.0.
 - Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17, compile/target SDK 35, min SDK 26.
-- Debug build and CI status must be recorded after the 0.9.0 workflow run.
-- No feature has been tested on a physical Android/Minecraft device unless explicitly recorded.
+- GitHub Actions run `50933837763` succeeded: `:app:assembleDebug`, APK existence check and artifact upload all passed.
+- The uploaded `NOVEX-CLIENT-debug` artifact was downloaded and its APK ZIP structure verified.
+- No emulator or physical Android/Minecraft device was available; interactive UI, permission flows, audio, thermal reporting and Minecraft handoff remain device-unverified.
+
+## E. Feature and permission validation matrix
+
+| Feature group | Local behavior/build status | Android permission | Minecraft integration |
+|---|---|---|---|
+| Launcher and compatibility | Opens installed Minecraft; reads visible package/version; CI APK build passed | Package visibility query only | Does not embed or control gameplay |
+| Floating N menu | Draggable overlay and local controls; compiled in CI | Display over other apps; foreground service notification while enabled | No game state or input access |
+| Auction, hotkeys and markers | Manual values, calculations, saved lists and clipboard actions; compiled in CI | None | No data feed or command injection |
+| Resource packs, files and skins | User-picked archive metadata, document handoff, file opening and PNG editor; compiled in CI | System document picker grants access to chosen files only | Pack application and skin installation are not verified or performed in-game |
+| Aim trainer, crosshair and animations | Interactive local target round, score and editable previews; compiled in CI | None | Independent NOVEX practice only |
+| Visual Lab and HUD | Saved options and sample previews; compiled in CI | None | No player/block detection or live Minecraft HUD data |
+| Movement and inventory | Local reference preferences, slot labels and offhand guidance; compiled in CI | None | Native Minecraft controls remain necessary |
+| Server tools and particles | User notes, clipboard, countdown, input-based estimate and local animation; compiled in CI | None | No server APIs or live telemetry |
+| Performance and profiles | NOVEX frame estimate, Android power/thermal readings where exposed, JSON profiles; compiled in CI | System APIs and user-selected config files | No Minecraft FPS/ping or graphics control |
+
+CI verifies compilation and APK packaging, not feature interaction on a device. All gameplay-dependent features are explicitly limited to NOVEX-local previews, user-provided data, or guidance until an authorized integration exists.
